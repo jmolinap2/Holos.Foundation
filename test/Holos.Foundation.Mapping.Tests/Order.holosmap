@@ -1,0 +1,3 @@
+Holos.Tests.OrderMap Order -> CustomerDto
+Id
+Label = Customer.Name

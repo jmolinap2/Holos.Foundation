@@ -1,0 +1,4 @@
+Holos.Tests.CustomerMap Customer -> CustomerDto both
+# Solo los campos permitidos
+Id
+Label = Name

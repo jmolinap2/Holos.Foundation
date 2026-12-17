@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <Description>Generador Rust de mapeos C# tipados y proyecciones LINQ. Requiere rustc al compilar.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="build/*" Pack="true" PackagePath="build/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

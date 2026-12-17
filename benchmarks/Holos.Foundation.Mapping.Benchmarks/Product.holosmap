@@ -1,0 +1,5 @@
+Bench.ProductMap Product -> ProductDto both
+Id
+Name
+Price
+Active

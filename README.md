@@ -8,6 +8,7 @@ Es una librería nueva, no un fork de ABP: se apoya en los puntos de extensión 
 
 | Paquete | Herramientas | Cuándo usarlas |
 | --- | --- | --- |
+| `Holos.Foundation.Mapping` | Generador Rust de mapeos C# | Crear DTO, actualizar objetos y proyectar consultas sin reflexión por elemento. |
 | `Holos.Foundation.Domain` | `IMustHaveCompany`, `IMayHaveCompany`, `IRequestsCompany`, `IHasCode`, `ILocalizableException`, `LocalizableDomainException` | Contratos de ámbito, códigos y errores de negocio sin dependencia de idiomas. |
 | `Holos.Foundation.Application` | `CompanyCrudAppService`, `CodedCompanyCrudAppService`, `ICompanyAccessGuard`, `SequentialCodePolicy` | CRUD con autorización y filtro por compañía; códigos únicos y sugerencias. |
 | `Holos.Foundation.Application` | `LocalizableExceptionInterceptor`, traductor y opciones | Traducir errores de dominio en la frontera del AppService. |
@@ -87,6 +88,86 @@ Registrar `LocalizableExceptionInterceptor.Register(iocManager, localizationSour
 de registrar los AppServices. La aplicación proporciona todos los diccionarios y sus traducciones.
 El interceptor transforma las excepciones que implementan `ILocalizableException` en
 `UserFriendlyException`; no convierte una clave ausente en una traducción correcta.
+
+## Mapeos para .NET 10
+
+Instalar `Holos.Foundation.Mapping` como referencia NuGet directa en el proyecto que declara
+los mapas. Se necesita `rustc` estable con enlazador en el PATH del equipo de compilación
+y de CI. El paquete compila su generador en `obj` y vuelve a generar el C# al cambiar
+cada definición. La aplicación desplegada no necesita Rust. El generador no depende de ABP.
+
+Crear un archivo `Product.holosmap` por par de tipos. La primera línea indica el nombre
+completo del mapper, los tipos y la operación. Las demás seleccionan los miembros permitidos.
+En este ejemplo los tipos están en el mismo espacio de nombres que el mapper.
+
+```text
+Catalog.ProductMap Product -> ProductDto both
+Id
+Name
+CategoryName = Category.Name
+```
+
+```csharp
+var dto = ProductMap.Map(product);
+var batch = ProductMap.MapMany(productsArray);
+var page = ProductMap.MapList(productsList);
+ProductMap.MapListInto(nextProductsList, page);
+ProductMap.MapInto(product, ref dto);
+ProductMap.MapManyInto(productsArray, batch);
+var query = authorizedProducts.Select(ProductMap.Projection);
+```
+
+- `create` es el valor predeterminado. Genera creación y proyección. Requiere un destino
+  construible sin argumentos. `update` solo asigna sobre destinos existentes y admite
+  entidades sin constructor público. `both` genera ambos grupos con la misma selección.
+- Usar tipos públicos simples o con espacio de nombres completo. El compilador de C#
+  valida miembros y conversiones. Las rutas intermedias deben existir y ser no nulas.
+  No hay conversión recursiva de colecciones, resolución de ciclos ni lógica de negocio.
+- Para reutilizar objetos, inicializar las posiciones del destino y usar buffers
+  independientes. Los campos omitidos conservan su valor. Elegir explícitamente los
+  campos editables y aplicar autorización y filtros antes de proyectar.
+- `MapList` conserva el orden y los elementos nulos. Con `both`, `MapListInto` reutiliza
+  los objetos por posición, crea los que faltan y recorta el sobrante. Usar una lista de
+  trabajo privada con objetos independientes. No conservar referencias a resultados
+  anteriores ni reutilizar datos sensibles entre usuarios. Evitar cambios estructurales
+  en las listas durante el mapeo.
+
+### Convivencia con HolosCoreOps
+
+En proyectos que ya usan Riok.Mapperly 4.3.1, habilitar el adaptador en el proyecto consumidor.
+
+```xml
+<PropertyGroup>
+  <HolosMapperlyBridge>true</HolosMapperlyBridge>
+  <HolosMapperlyLists>true</HolosMapperlyLists>
+</PropertyGroup>
+```
+
+Se genera una clase adicional con `[Mapper]` y métodos de objeto compatibles con
+`MapperlyMappingRegistry`. Para actualizar, el destino del adaptador debe ser una clase.
+Registrar cada par y operación una sola vez. Al migrar, retirar el método equivalente
+del mapper anterior para evitar duplicados. Usar `ProductMap.Projection` directamente
+para consultas. La opción no modifica `IObjectMapper.ProjectTo`.
+
+`HolosMapperlyLists` es opcional. Activa el registro directo de `List<TOrigen>` a
+`List<TDestino>` para que Holos resuelva una sola llamada por lote. Omitir esta
+propiedad si ya existe un mapa explícito para esas listas.
+
+### Validación y rendimiento
+
+Desde la raíz, con Rust disponible, ejecutar los proyectos independientes del generador.
+
+```sh
+dotnet test test/Holos.Foundation.Mapping.Tests
+dotnet run -c Release --project benchmarks/Holos.Foundation.Mapping.Benchmarks
+```
+
+BenchmarkDotNet compara arreglos y listas de 1 000 productos de cuatro campos, creando
+destinos o reutilizando instancias ya preparadas. Para incluir el registro de Holos,
+definir la variable de entorno `HolosRegistrySource` con la ruta absoluta de
+`MapperlyMappingRegistry.cs` antes de compilar el benchmark. Se compara el registro
+por elemento con los métodos de listas generados por ambas herramientas. La medición
+excluye arranque, compilación, resolución de servicios de ABP y consultas SQL.
 
 ## Paginación
 

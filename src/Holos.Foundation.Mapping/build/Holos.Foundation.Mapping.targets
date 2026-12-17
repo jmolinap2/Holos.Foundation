@@ -1,0 +1,34 @@
+<Project>
+  <PropertyGroup Condition="'$(HolosMapperlyBridge)' == 'true'">
+    <DefineConstants>$(DefineConstants);HOLOS_MAPPERLY_BRIDGE</DefineConstants>
+    <DefineConstants Condition="'$(HolosMapperlyLists)' == 'true'">$(DefineConstants);HOLOS_MAPPERLY_LISTS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <HolosMap Include="**/*.holosmap" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+  </ItemGroup>
+  <Target Name="PrepareHolosMapper">
+    <PropertyGroup>
+      <_HolosToolDir>$(IntermediateOutputPath)HolosMapping/</_HolosToolDir>
+      <_HolosTool>$(_HolosToolDir)mapper.exe</_HolosTool>
+      <_HolosGenerator>$(MSBuildThisFileDirectory)mapper.rs</_HolosGenerator>
+    </PropertyGroup>
+  </Target>
+  <Target Name="BuildHolosMapper" DependsOnTargets="PrepareHolosMapper"
+          Inputs="$(_HolosGenerator);$(MSBuildThisFileFullPath)" Outputs="$(_HolosTool)">
+    <MakeDir Directories="$(_HolosToolDir)" />
+    <Exec Command="rustc --edition=2021 &quot;$(_HolosGenerator)&quot; -o &quot;$(_HolosTool)&quot;" />
+  </Target>
+  <Target Name="GenerateHolosMappings" DependsOnTargets="BuildHolosMapper"
+          Inputs="%(HolosMap.FullPath);$(_HolosTool)"
+          Outputs="$(_HolosToolDir)%(HolosMap.RecursiveDir)%(HolosMap.Filename).g.cs">
+    <MakeDir Directories="$(_HolosToolDir)%(HolosMap.RecursiveDir)" />
+    <Exec Command="&quot;$(_HolosTool)&quot; &quot;%(HolosMap.FullPath)&quot; &quot;$(_HolosToolDir)%(HolosMap.RecursiveDir)%(HolosMap.Filename).g.cs&quot;" />
+  </Target>
+  <Target Name="IncludeHolosMappings" BeforeTargets="CoreCompile" Condition="'@(HolosMap)' != ''"
+          DependsOnTargets="GenerateHolosMappings">
+    <ItemGroup>
+      <Compile Include="@(HolosMap->'$(_HolosToolDir)%(RecursiveDir)%(Filename).g.cs')" />
+      <FileWrites Include="$(_HolosTool);@(HolosMap->'$(_HolosToolDir)%(RecursiveDir)%(Filename).g.cs')" />
+    </ItemGroup>
+  </Target>
+</Project>
