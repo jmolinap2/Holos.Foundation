@@ -12,6 +12,20 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: holos
+          POSTGRES_PASSWORD: holos
+          POSTGRES_DB: holos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U holos -d holos_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     permissions:
       id-token: write
       contents: read
@@ -23,6 +37,10 @@ jobs:
       - name: Versión desde la etiqueta
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - run: dotnet test --nologo
+      - name: Probar COPY con PostgreSQL
+        env:
+          HOLOS_TEST_POSTGRES: Host=localhost;Port=5432;Database=holos_test;Username=holos;Password=holos
+        run: dotnet test test/Holos.Foundation.PostgreSql.Tests -c Release --nologo --logger "console;verbosity=detailed"
       - name: Probar el generador y los mapeos
         run: |
           rustc --edition=2021 --test src/Holos.Foundation.Mapping/build/mapper.rs -o "$RUNNER_TEMP/mapper-tests"

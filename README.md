@@ -9,6 +9,7 @@ Es una librería nueva, no un fork de ABP: se apoya en los puntos de extensión 
 | Paquete | Herramientas | Cuándo usarlas |
 | --- | --- | --- |
 | `Holos.Foundation.Mapping` | Generador Rust de mapeos C# | Crear DTO, actualizar objetos y proyectar consultas sin reflexión por elemento. |
+| `Holos.Foundation.PostgreSql` | `PostgresCopy.ImportAsync` | Insertar lotes con COPY binario en la conexión de EF Core. |
 | `Holos.Foundation.Domain` | `IMustHaveCompany`, `IMayHaveCompany`, `IRequestsCompany`, `IHasCode`, `ILocalizableException`, `LocalizableDomainException` | Contratos de ámbito, códigos y errores de negocio sin dependencia de idiomas. |
 | `Holos.Foundation.Application` | `CompanyCrudAppService`, `CodedCompanyCrudAppService`, `ICompanyAccessGuard`, `SequentialCodePolicy` | CRUD con autorización y filtro por compañía; códigos únicos y sugerencias. |
 | `Holos.Foundation.Application` | `LocalizableExceptionInterceptor`, traductor y opciones | Traducir errores de dominio en la frontera del AppService. |
@@ -168,6 +169,47 @@ definir la variable de entorno `HolosRegistrySource` con la ruta absoluta de
 `MapperlyMappingRegistry.cs` antes de compilar el benchmark. Se compara el registro
 por elemento con los métodos de listas generados por ambas herramientas. La medición
 excluye arranque, compilación, resolución de servicios de ABP y consultas SQL.
+
+## Cargas masivas PostgreSQL
+
+`Holos.Foundation.PostgreSql` permite insertar filas con COPY binario mediante la
+conexión PostgreSQL del `DbContext`. El delegado escribe las columnas en el orden
+indicado y especifica sus tipos PostgreSQL.
+
+```csharp
+var cantidad = await PostgresCopy.ImportAsync(
+    db, "public", "Productos", ["CompanyId", "Nombre"], productos,
+    async (writer, producto, ct) =>
+    {
+        await writer.WriteAsync(companiaAutorizadaId, NpgsqlDbType.Bigint, ct);
+        await writer.WriteAsync(producto.Nombre, NpgsqlDbType.Text, ct);
+    }, cancellationToken);
+```
+
+El llamador debe autorizar la compañía y el tenant, validar cada fila y completar
+los campos de auditoría y las reglas de dominio. COPY no ejecuta los interceptores
+de EF, los filtros de consulta ni el seguimiento de entidades. La base sí aplica
+sus restricciones y triggers. El método participa en la transacción activa de la
+conexión. Sin transacción explícita, COPY se confirma al finalizar correctamente.
+Una excepción o cancelación antes de completar cancela la importación.
+
+La carga puede afectar entidades ya rastreadas por el contexto. Gestionar su
+actualización o usar un contexto apropiado. El método recibe datos en memoria o
+mediante `IEnumerable` síncrono y no realiza upsert. Comparar con EF en el
+escenario real antes de atribuirle una mejora concreta.
+
+Las pruebas de integración necesitan una base PostgreSQL aislada en la variable
+`HOLOS_TEST_POSTGRES`. Ejecutar en una base de pruebas con permiso para tablas temporales.
+
+```sh
+dotnet test test/Holos.Foundation.PostgreSql.Tests -c Release --logger "console;verbosity=detailed"
+```
+
+La comparación inserta 500 filas de catálogo con una clave compuesta y un importe decimal.
+Alterna el orden de las tres estrategias, descarta el calentamiento e informa la mediana de
+seis ejecuciones. Verifica cada fila y revierte la transacción fuera del tiempo medido.
+No incluye migraciones, confirmación ni el alta completa de un inquilino. Las pruebas
+concurrentes usan tablas temporales independientes y no certifican los filtros de ABP.
 
 ## Paginación
 
