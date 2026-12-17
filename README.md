@@ -1,13 +1,17 @@
 # Holos.Foundation
 
-Piezas reutilizables para aplicaciones sobre ASP.NET Boilerplate (`Abp.*`) que quitan código repetido.
-
-Es una librería nueva, no un fork de ABP: se apoya en los puntos de extensión que ABP ya expone.
+Herramientas reutilizables para .NET 10 con paquetes independientes de datos, mapeo e integración con ASP.NET Boilerplate.
 
 ## Caja de herramientas
 
 | Paquete | Herramientas | Cuándo usarlas |
 | --- | --- | --- |
+| `Holos.Foundation.Data` | `VersionedSeedRunner`, `BulkSeedRunner` | Ordenar versiones y procesar lotes sin ORM. |
+| `Holos.Foundation.Data` | `MemoryDiagnostics`, `PerformanceRegressionGuard` | Medir tiempo y asignaciones, comparar medianas y presupuestos. |
+| `Holos.Foundation.Data.EFCore` | `RelationalVersionedSeedStore`, `QueryPerformanceGuard` | Ejecutar seeds transaccionales y medir comandos de EF Core relacional. |
+| `Holos.Foundation.Data.PostgreSql` | `PostgresCopy.ImportAsync`, `PostgresBulk.UpdateAsync`, `PostgresBulk.UpsertAsync` | Insertar, actualizar o combinar filas por clave primaria con Npgsql. |
+| `Holos.Foundation.Data.PostgreSql` | `PostgresBulk.SynchronizeAsync`, `PostgresBulk.DeleteAsync` | Escribir diferencias o eliminar claves explícitas. |
+| `Holos.Foundation.Data.PostgreSql` | `SchemaBootstrapper` experimental | Preparar migraciones reutilizables para bases nuevas y aisladas. |
 | `Holos.Foundation.Mapping` | Generador Rust de mapeos C# | Crear DTO, actualizar objetos y proyectar consultas sin reflexión por elemento. |
 | `Holos.Foundation.PostgreSql` | `PostgresCopy.ImportAsync` | Insertar lotes con COPY binario en la conexión de EF Core. |
 | `Holos.Foundation.Domain` | `IMustHaveCompany`, `IMayHaveCompany`, `IRequestsCompany`, `IHasCode`, `ILocalizableException`, `LocalizableDomainException` | Contratos de ámbito, códigos y errores de negocio sin dependencia de idiomas. |
@@ -19,9 +23,70 @@ Es una librería nueva, no un fork de ABP: se apoya en los puntos de extensión 
 | `Holos.Foundation.Architecture` | `CompanyFilterGuard`, `LiteralMessageGuard`, `LocalizationDictionaryGuard` | Guardas de pruebas para configuración y localización. |
 | Domain / EntityFrameworkCore | `VersionedSeedRunner`, `IVersionedSeedStore`, `RelationalVersionedSeedStore` | Ejecutar versiones de datos con un adaptador explícito de historial y transacciones. |
 
-Los paquetes se apoyan en ASP.NET Boilerplate (`Abp.*`). No son módulos autoensamblables:
-la aplicación registra autorización, contexto y localización. Los ejemplos usan los nombres
-actuales de los paquetes; los antiguos `Holos.Foundation.Abp.*` no son los nombres actuales.
+Los paquetes de integración con ABP requieren que la aplicación registre autorización,
+contexto y localización. Los tres paquetes de datos funcionan sin ABP.
+
+## Datos y diagnóstico
+
+`Data.EFCore` incluye `Data` y permite elegir el proveedor relacional. Se prueba con SQLite
+y PostgreSQL. El adaptador de historial debe implementar el bloqueo y aislamiento de cada
+ámbito según el motor. Las aplicaciones existentes pueden mantener los espacios de nombres
+de `Domain.Seeding`, `EntityFrameworkCore.Seeding` y `PostgreSql`. Al migrar, cambiar juntos
+los tipos de seed y su almacén para usar los nuevos contratos.
+
+Para medir una operación, crear una instancia del interceptor por ejecución y añadirla
+al configurar un contexto dedicado. Evitar compartirla entre inquilinos o contextos agrupados.
+
+```csharp
+using Holos.Foundation.Data.EFCore.Diagnostics;
+
+var guard = new QueryPerformanceGuard(TimeSpan.FromMilliseconds(100));
+optionsBuilder.AddInterceptors(guard);
+// Ejecutar el caso de uso con el contexto configurado.
+var metrics = guard.Snapshot();
+metrics.EnsureBudget(5); // Lanza si ya se ejecutaron más de cinco comandos.
+```
+
+Se cuentan comandos completados por EF, sin incluir COPY nativo ni el tiempo de lectura
+posterior a la apertura del lector. Las repeticiones se estiman por hash del texto SQL,
+sin guardar texto ni parámetros. Puede haber colisiones y repeticiones legítimas.
+Tras 256 huellas distintas por defecto, `FingerprintLimitReached` indica que se omitieron
+huellas nuevas. Los totales de comandos y tiempos siguen activos.
+
+```csharp
+using Holos.Foundation.Data.Seeding;
+
+var processed = await BulkSeedRunner.RunAsync(rows, 500, WriteBatchAsync, cancellationToken);
+```
+
+`WriteBatchAsync` recibe una lista de solo lectura y un token. El ejecutor espera cada
+lote antes de leer el siguiente y devuelve las filas entregadas. La aplicación controla
+la transacción y el seguimiento de entidades. Para revertir todos los lotes juntos,
+usar la misma transacción durante toda la versión. Para COPY directo, pasar la secuencia
+completa a `ImportAsync` evita abrir una importación por lote.
+
+Para una fuente `IAsyncEnumerable<T>`, usar `BulkSeedRunner.RunStreamAsync` con los
+mismos argumentos. Espera al consumidor antes de leer el lote siguiente y libera el
+enumerador al cancelar. Si la fuente mantiene un lector abierto, escribir con otra
+conexión compatible con la transacción requerida.
+
+### Mediciones y regresiones
+
+```csharp
+using Holos.Foundation.Data.Diagnostics;
+
+var samples = new List<PerformanceSample>();
+for (var i = 0; i < 11; i++)
+    samples.Add(await MemoryDiagnostics.MeasureAsync(RunScenarioAsync));
+var current = PerformanceRegressionGuard.Median(samples);
+PerformanceRegressionGuard.EnsureWithin(current, baseline, timeTolerance: 0.25m, allocationTolerance: 0.10m);
+```
+
+Calentar antes de medir y restablecer el mismo estado en cada ejecución. `baseline`
+es un `PerformanceSample` de referencia. Los márgenes son fracciones elegidas por
+el llamador. Basta exceder uno para fallar. La medición incluye las asignaciones de
+todo el proceso administrado, también las de otras tareas.
+Ver [ejemplo reproducible con JSON](benchmarks/Holos.Foundation.Data.Benchmarks/README.md).
 
 ## Compañía activa
 
@@ -172,7 +237,7 @@ excluye arranque, compilación, resolución de servicios de ABP y consultas SQL.
 
 ## Cargas masivas PostgreSQL
 
-`Holos.Foundation.PostgreSql` permite insertar filas con COPY binario mediante la
+`Holos.Foundation.Data.PostgreSql` permite insertar filas con COPY binario mediante la
 conexión PostgreSQL del `DbContext`. El delegado escribe las columnas en el orden
 indicado y especifica sus tipos PostgreSQL.
 
@@ -199,7 +264,8 @@ mediante `IEnumerable` síncrono y no realiza upsert. Comparar con EF en el
 escenario real antes de atribuirle una mejora concreta.
 
 Las pruebas de integración necesitan una base PostgreSQL aislada en la variable
-`HOLOS_TEST_POSTGRES`. Ejecutar en una base de pruebas con permiso para tablas temporales.
+`HOLOS_TEST_POSTGRES`. Usar un servidor de laboratorio con permisos para tablas temporales
+y para crear y eliminar bases desechables propias en las pruebas de esquema.
 
 ```sh
 dotnet test test/Holos.Foundation.PostgreSql.Tests -c Release --logger "console;verbosity=detailed"
@@ -210,6 +276,56 @@ Alterna el orden de las tres estrategias, descarta el calentamiento e informa la
 seis ejecuciones. Verifica cada fila y revierte la transacción fuera del tiempo medido.
 No incluye migraciones, confirmación ni el alta completa de un inquilino. Las pruebas
 concurrentes usan tablas temporales independientes y no certifican los filtros de ABP.
+
+### Actualizaciones y upsert en PostgreSQL
+
+Usar un contexto dedicado y filas ya autorizadas. La transacción explícita pertenece al
+llamador. El delegado escribe primero las claves y luego los valores, en el orden indicado.
+
+```csharp
+await using var tx = await db.Database.BeginTransactionAsync(ct);
+var affected = await PostgresBulk.UpsertAsync(db, "public", "Catalog",
+    ["TenantId", "CompanyId", "Code"], ["Amount"], rows, WriteEntry, ct);
+await tx.CommitAsync(ct);
+```
+
+`UpdateAsync` tiene la misma firma y omite claves inexistentes. Cada operación comprueba
+la clave primaria completa, copia a una tabla temporal de la sesión y ejecuta la escritura
+en conjunto. Requiere permiso para tablas temporales. Las claves duplicadas fallan.
+También con esa firma, `SynchronizeAsync` inserta filas nuevas y solo actualiza valores
+distintos según `IS DISTINCT FROM`. Preserva las filas ausentes. `DeleteAsync` omite
+el argumento de valores y el delegado escribe únicamente las claves. Es borrado físico,
+incompatible con flujos que requieren borrado lógico o auditoría de ABP.
+Ante un error, revertir la transacción. No se crea ni se clona ninguna base de datos.
+
+Estas llamadas directas omiten los filtros, el seguimiento, los tokens de concurrencia
+y los interceptores de EF. La clave completa evita coincidencias parciales, pero no
+autoriza las filas. Si la clave no incluye el inquilino, la aplicación debe verificar
+la propiedad de cada registro antes de escribir. Usar identificadores de confianza.
+Para inserciones nuevas sin conflictos, preferir COPY directo.
+
+Ver [mediciones, límites y ejecución del benchmark](benchmarks/Holos.Foundation.Data.Benchmarks/README.md).
+
+### Esquemas nuevos en PostgreSQL (experimental)
+
+```csharp
+var plan = SchemaBootstrapper.Prepare(referenceContext);
+await plan.CreateAsync(newDatabaseContext, cancellationToken);
+```
+
+Reutilizar el plan únicamente con el mismo modelo, migraciones y configuración en
+contextos cerrados y dedicados. Cada destino debe ser una base inexistente. El plan
+admite migraciones de confianza compatibles con una sola transacción y sin callbacks
+de seed. Un fallo puede dejar la base vacía. Para bases existentes usar el migrador
+habitual. Consultar [ensayo de 86 migraciones y limitaciones](benchmarks/Holos.Foundation.Schema.Benchmarks/README.md)
+antes de considerar su integración.
+
+Para trasladar la preparación al proceso de publicación, guardar `plan.Export()` junto
+a los binarios y usar `SchemaBootstrapper.LoadTrusted(context, bytes)` en ejecución.
+El artefacto contiene SQL ejecutable. Distribuirlo con los mismos controles de acceso
+que las DLL y exclusivamente desde una compilación de confianza. El checksum detecta
+corrupción accidental y se comprueban las identidades de los módulos. No es una firma.
+Regenerarlo con cada publicación y mantener idéntica la configuración del modelo.
 
 ## Paginación
 

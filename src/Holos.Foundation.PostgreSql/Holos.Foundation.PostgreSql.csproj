@@ -6,6 +6,6 @@
     <Description>Utilidades PostgreSQL para cargas masivas compatibles con EF Core.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <ProjectReference Include="../Holos.Foundation.Data.PostgreSql/Holos.Foundation.Data.PostgreSql.csproj" />
   </ItemGroup>
 </Project>

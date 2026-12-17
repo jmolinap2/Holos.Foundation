@@ -18,33 +18,26 @@ public interface IVersionedSeedStore<TScope, TSession>
 /// <summary>Provider-independent ordered execution; history and concurrency belong to the storage adapter.</summary>
 public sealed class VersionedSeedRunner<TScope, TSession>
 {
-    private readonly IVersionedSeedStore<TScope, TSession> _store;
-    private readonly VersionedSeed<TSession>[] _steps;
+    private readonly Data.Seeding.VersionedSeedRunner<TScope, TSession> _runner;
 
     public VersionedSeedRunner(IVersionedSeedStore<TScope, TSession> store,
         IEnumerable<VersionedSeed<TSession>> steps)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(steps);
-        _store = store;
-        _steps = steps.ToArray();
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var step in _steps)
-        {
-            if (step is null || string.IsNullOrWhiteSpace(step.Id) || step.Apply is null)
-                throw new ArgumentException("Each seed requires an identifier and an action.", nameof(steps));
-            if (!ids.Add(step.Id))
-                throw new ArgumentException($"Duplicate seed identifier: {step.Id}.", nameof(steps));
-        }
+        _runner = new(new Adapter(store), steps.Select(step => step is null
+            ? throw new ArgumentException("A seed cannot be null.", nameof(steps))
+            : new Data.Seeding.VersionedSeed<TSession>(step.Id, step.Apply)));
     }
 
-    public async Task RunAsync(TScope scope, CancellationToken cancellationToken = default)
+    public Task RunAsync(TScope scope, CancellationToken cancellationToken = default)
+        => _runner.RunAsync(scope, cancellationToken);
+
+    private sealed class Adapter(IVersionedSeedStore<TScope, TSession> store)
+        : Data.Seeding.IVersionedSeedStore<TScope, TSession>
     {
-        ArgumentNullException.ThrowIfNull(scope);
-        foreach (var step in _steps)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await _store.ExecuteAtomicallyAsync(scope, step.Id, step.Apply, cancellationToken);
-        }
+        public Task ExecuteAtomicallyAsync(TScope scope, string seedId,
+            Func<TSession, CancellationToken, Task> apply, CancellationToken cancellationToken)
+            => store.ExecuteAtomicallyAsync(scope, seedId, apply, cancellationToken);
     }
 }

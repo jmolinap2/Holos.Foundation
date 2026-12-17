@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Holos.Foundation.Data.EFCore/Holos.Foundation.Data.EFCore.csproj" />
     <PackageReference Include="Abp.EntityFrameworkCore" Version="10.3.0" />
   </ItemGroup>
 

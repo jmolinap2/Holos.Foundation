@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <BuildInParallel>false</BuildInParallel>
+    <HolosRoot Condition="'$(HolosRoot)' == ''">$(MSBuildThisFileDirectory)../../../HolosCoreOps</HolosRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <ProjectReference Include="../../src/Holos.Foundation.Data/Holos.Foundation.Data.csproj" />
+    <ProjectReference Include="../../src/Holos.Foundation.Data.PostgreSql/Holos.Foundation.Data.PostgreSql.csproj" />
+    <ProjectReference Include="$(HolosRoot)/aspnet-core/src/HolosCoreOps.EntityFrameworkCore.PostgreSql/HolosCoreOps.EntityFrameworkCore.PostgreSql.csproj" />
+  </ItemGroup>
+</Project>
