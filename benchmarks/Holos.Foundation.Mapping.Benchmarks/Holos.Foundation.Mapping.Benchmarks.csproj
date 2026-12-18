@@ -22,5 +22,5 @@
   <PropertyGroup Condition="'$(HolosRegistrySource)' != ''">
     <DefineConstants>$(DefineConstants);HOLOS_REGISTRY</DefineConstants>
   </PropertyGroup>
-  <Import Project="../../src/Holos.Foundation.Mapping/build/Holos.Foundation.Mapping.targets" />
+  <Import Project="../../src/Holos.Foundation.Mapping/build/Holos.Mapping.targets" />
 </Project>
