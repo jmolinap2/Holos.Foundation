@@ -117,6 +117,37 @@ public static partial class {class}
     }
     if create && modify {
         code.push_str(&format!(r#"
+    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void MapSlot({source} item, ref {target} slot)
+    {{
+        if ((object?)item is null) slot = default!;
+        else if ((object?)slot is null) slot = Map(item);
+        else MapInto(item, ref slot);
+    }}
+
+    public static void MapWhereInto(global::System.Collections.Generic.List<{source}> sources,
+                                    global::System.Collections.Generic.List<{target}> destinations,
+                                    global::System.Func<{source}, bool> predicate)
+    {{
+        global::System.ArgumentNullException.ThrowIfNull(sources);
+        global::System.ArgumentNullException.ThrowIfNull(destinations);
+        global::System.ArgumentNullException.ThrowIfNull(predicate);
+        if (global::System.Object.ReferenceEquals(sources, destinations))
+            throw new global::System.ArgumentException("Use independent lists", nameof(destinations));
+        int written = 0;
+        foreach (var item in sources)
+        {{
+            if (!predicate(item)) continue;
+            if (written < destinations.Count)
+                MapSlot(item, ref global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(destinations)[written]);
+            else
+                destinations.Add((object?)item is null ? default! : Map(item));
+            written++;
+        }}
+        if (written < destinations.Count)
+            destinations.RemoveRange(written, destinations.Count - written);
+    }}
+
     public static void MapListInto(global::System.Collections.Generic.List<{source}> sources,
                                    global::System.Collections.Generic.List<{target}> destinations)
     {{
@@ -128,11 +159,7 @@ public static partial class {class}
         int common = global::System.Math.Min(input.Length, output.Length);
         for (int i = 0; i < common; i++)
         {{
-            var item = input[i];
-            ref var slot = ref output[i];
-            if ((object?)item is null) slot = default!;
-            else if ((object?)slot is null) slot = Map(item);
-            else MapInto(item, ref slot);
+            MapSlot(input[i], ref output[i]);
         }}
         for (int i = common; i < input.Length; i++)
         {{

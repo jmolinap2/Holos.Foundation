@@ -73,6 +73,27 @@ public class MappingTests
     }
 
     [Fact]
+    public void Filter_reuses_only_matching_positions_and_trims_the_tail()
+    {
+        var first = new CustomerDto { Label = "old", Secret = "keep" };
+        List<CustomerDto> buffer = [first, null!];
+        List<Customer> rows = [new() { Id = 1, Name = "skip" }, customer,
+            new() { Id = 8, Name = "Eva" }, null!];
+        CustomerMap.MapWhereInto(rows, buffer, static c => c is null || c.Id > 1);
+        Assert.Equal(3, buffer.Count);
+        Assert.Same(first, buffer[0]);
+        Assert.Equal("Ana", first.Label);
+        Assert.Equal("keep", first.Secret);
+        Assert.Equal("Eva", buffer[1].Label);
+        Assert.Null(buffer[2]);
+        CustomerMap.MapWhereInto(rows, buffer, static c => c?.Id == 8);
+        Assert.Same(first, Assert.Single(buffer));
+        Assert.Equal("Eva", first.Label);
+        CustomerMap.MapWhereInto(rows, buffer, static _ => false);
+        Assert.Empty(buffer);
+    }
+
+    [Fact]
     public void Creates_only_selected_members()
     {
         var dto = Assert.Single(CustomerMap.MapMany([customer]));

@@ -1,0 +1,5 @@
+Compare.ProductMap Product -> ProductDto
+Id
+Name
+Price
+Active

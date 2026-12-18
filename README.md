@@ -197,6 +197,21 @@ var query = authorizedProducts.Select(ProductMap.Projection);
   anteriores ni reutilizar datos sensibles entre usuarios. Evitar cambios estructurales
   en las listas durante el mapeo.
 
+### Filtrar y reutilizar una lista en memoria
+
+Con `both`, para reemplazar `ProductMap.MapListInto(products.Where(p => p.Active).ToList(), page)`
+sin crear la lista intermedia, usar una lista de destino privada y reutilizarla entre llamadas.
+
+```csharp
+var page = new List<ProductDto>();
+ProductMap.MapWhereInto(products, page, static p => p is { Active: true });
+```
+
+El predicado recibe cada elemento, incluidos los nulos. Los resultados conservan el orden
+y reutilizan objetos por posición de salida, no por clave. Se recorta el sobrante incluso
+cuando nada coincide. Usar listas independientes y no modificarlas desde el predicado.
+Para consultas EF, aplicar `Where` y `Select(ProductMap.Projection)` antes de materializar.
+
 ### Convivencia con HolosCoreOps
 
 En proyectos que ya usan Riok.Mapperly 4.3.1, habilitar el adaptador en el proyecto consumidor.

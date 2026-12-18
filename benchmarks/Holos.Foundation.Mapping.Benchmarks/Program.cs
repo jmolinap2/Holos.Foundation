@@ -62,6 +62,20 @@ public class MappingBenchmarks
 }
 
 [MemoryDiagnoser, ShortRunJob]
+public class FilterBenchmarks
+{
+    private readonly List<Product> items = Enumerable.Range(0, 1000)
+        .Select(i => new Product { Id = i, Active = i % 2 == 0 }).ToList();
+    private readonly List<ProductDto> buffer = new();
+
+    [Benchmark(Baseline = true)]
+    public void Materialized() => ProductMap.MapListInto(items.Where(static p => p.Active).ToList(), buffer);
+
+    [Benchmark]
+    public void SinglePass() => ProductMap.MapWhereInto(items, buffer, static p => p.Active);
+}
+
+[MemoryDiagnoser, ShortRunJob]
 public class ListBenchmarks
 {
     private readonly List<Product> items = Enumerable.Range(0, 1000)
