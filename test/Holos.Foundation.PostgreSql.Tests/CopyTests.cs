@@ -1,4 +1,4 @@
-using Holos.Foundation.PostgreSql;
+using Holos.Foundation.Data.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using NpgsqlTypes;
 using Xunit;

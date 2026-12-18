@@ -6,21 +6,20 @@ Herramientas reutilizables para .NET 10 con paquetes independientes de datos, ma
 
 | Paquete | Herramientas | Cuándo usarlas |
 | --- | --- | --- |
-| `Holos.Foundation.Data` | `VersionedSeedRunner`, `BulkSeedRunner` | Ordenar versiones y procesar lotes sin ORM. |
-| `Holos.Foundation.Data` | `MemoryDiagnostics`, `PerformanceRegressionGuard` | Medir tiempo y asignaciones, comparar medianas y presupuestos. |
-| `Holos.Foundation.Data.EFCore` | `RelationalVersionedSeedStore`, `QueryPerformanceGuard` | Ejecutar seeds transaccionales y medir comandos de EF Core relacional. |
-| `Holos.Foundation.Data.PostgreSql` | `PostgresCopy.ImportAsync`, `PostgresBulk.UpdateAsync`, `PostgresBulk.UpsertAsync` | Insertar, actualizar o combinar filas por clave primaria con Npgsql. |
-| `Holos.Foundation.Data.PostgreSql` | `PostgresBulk.SynchronizeAsync`, `PostgresBulk.DeleteAsync` | Escribir diferencias o eliminar claves explícitas. |
-| `Holos.Foundation.Data.PostgreSql` | `SchemaBootstrapper` experimental | Preparar migraciones reutilizables para bases nuevas y aisladas. |
-| `Holos.Foundation.Mapping` | Generador Rust de mapeos C# | Crear DTO, actualizar objetos y proyectar consultas sin reflexión por elemento. |
-| `Holos.Foundation.PostgreSql` | `PostgresCopy.ImportAsync` | Insertar lotes con COPY binario en la conexión de EF Core. |
-| `Holos.Foundation.Domain` | `IMustHaveCompany`, `IMayHaveCompany`, `IRequestsCompany`, `IHasCode`, `ILocalizableException`, `LocalizableDomainException` | Contratos de ámbito, códigos y errores de negocio sin dependencia de idiomas. |
-| `Holos.Foundation.Application` | `CompanyCrudAppService`, `CodedCompanyCrudAppService`, `ICompanyAccessGuard`, `SequentialCodePolicy` | CRUD con autorización y filtro por compañía; códigos únicos y sugerencias. |
-| `Holos.Foundation.Application` | `LocalizableExceptionInterceptor`, traductor y opciones | Traducir errores de dominio en la frontera del AppService. |
-| `Holos.Foundation.Application` | `DisableCompanyFilter` | Consultas explícitas a compañías previamente autorizadas. |
-| `Holos.Foundation.EntityFrameworkCore` | `CompanyScope`, `ICompanyFilterContext`, registro del filtro | Aplicar el ámbito a consultas, inserciones y modificaciones. |
-| `Holos.Foundation.EntityFrameworkCore` | `ToPagedResultAsync`, `ToPagedProjectionAsync` | Paginar consultas ordenadas; mapear en memoria o proyectar columnas en SQL. |
-| `Holos.Foundation.Architecture` | `CompanyFilterGuard`, `LiteralMessageGuard`, `LocalizationDictionaryGuard` | Guardas de pruebas para configuración y localización. |
+| `Holos.Data` | `VersionedSeedRunner`, `BulkSeedRunner` | Ordenar versiones y procesar lotes sin ORM. |
+| `Holos.Data` | `MemoryDiagnostics`, `PerformanceRegressionGuard` | Medir tiempo y asignaciones, comparar medianas y presupuestos. |
+| `Holos.EFCore` | `RelationalVersionedSeedStore`, `QueryPerformanceGuard` | Ejecutar seeds transaccionales y medir comandos de EF Core relacional. |
+| `Holos.PostgreSql` | `PostgresCopy.ImportAsync`, `PostgresBulk.UpdateAsync`, `PostgresBulk.UpsertAsync` | Insertar, actualizar o combinar filas por clave primaria con Npgsql. |
+| `Holos.PostgreSql` | `PostgresBulk.SynchronizeAsync`, `PostgresBulk.DeleteAsync` | Escribir diferencias o eliminar claves explícitas. |
+| `Holos.PostgreSql` | `SchemaBootstrapper` experimental | Preparar migraciones reutilizables para bases nuevas y aisladas. |
+| `Holos.Mapping` | Generador Rust de mapeos C# | Crear DTO, actualizar objetos y proyectar consultas sin reflexión por elemento. |
+| `Holos.Domain` | `IMustHaveCompany`, `IMayHaveCompany`, `IRequestsCompany`, `IHasCode`, `ILocalizableException`, `LocalizableDomainException` | Contratos de ámbito, códigos y errores de negocio sin dependencia de idiomas. |
+| `Holos.Application` | `CompanyCrudAppService`, `CodedCompanyCrudAppService`, `ICompanyAccessGuard`, `SequentialCodePolicy` | CRUD con autorización y filtro por compañía; códigos únicos y sugerencias. |
+| `Holos.Application` | `LocalizableExceptionInterceptor`, traductor y opciones | Traducir errores de dominio en la frontera del AppService. |
+| `Holos.Application` | `DisableCompanyFilter` | Consultas explícitas a compañías previamente autorizadas. |
+| `Holos.EntityFrameworkCore` | `CompanyScope`, `ICompanyFilterContext`, registro del filtro | Aplicar el ámbito a consultas, inserciones y modificaciones. |
+| `Holos.EntityFrameworkCore` | `ToPagedResultAsync`, `ToPagedProjectionAsync` | Paginar consultas ordenadas; mapear en memoria o proyectar columnas en SQL. |
+| `Holos.Architecture` | `CompanyFilterGuard`, `LiteralMessageGuard`, `LocalizationDictionaryGuard` | Guardas de pruebas para configuración y localización. |
 | Domain / EntityFrameworkCore | `VersionedSeedRunner`, `IVersionedSeedStore`, `RelationalVersionedSeedStore` | Ejecutar versiones de datos con un adaptador explícito de historial y transacciones. |
 
 Los paquetes de integración con ABP requieren que la aplicación registre autorización,
@@ -157,7 +156,7 @@ El interceptor transforma las excepciones que implementan `ILocalizableException
 
 ## Mapeos para .NET 10
 
-Instalar `Holos.Foundation.Mapping` como referencia NuGet directa en el proyecto que declara
+Instalar `Holos.Mapping` como referencia NuGet directa en el proyecto que declara
 los mapas. Se necesita `rustc` estable con enlazador en el PATH del equipo de compilación
 y de CI. El paquete compila su generador en `obj` y vuelve a generar el C# al cambiar
 cada definición. La aplicación desplegada no necesita Rust. El generador no depende de ABP.
@@ -237,7 +236,7 @@ excluye arranque, compilación, resolución de servicios de ABP y consultas SQL.
 
 ## Cargas masivas PostgreSQL
 
-`Holos.Foundation.Data.PostgreSql` permite insertar filas con COPY binario mediante la
+`Holos.PostgreSql` permite insertar filas con COPY binario mediante la
 conexión PostgreSQL del `DbContext`. El delegado escribe las columnas en el orden
 indicado y especifica sus tipos PostgreSQL.
 

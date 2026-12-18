@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Holos.Foundation.Domain</RootNamespace>
+    <PackageId>Holos.Domain</PackageId>
     <Description>Contratos de dominio para ASP.NET Boilerplate: entidades con compañía, entradas que piden una compañía y excepciones de negocio localizables.</Description>
   </PropertyGroup>
 

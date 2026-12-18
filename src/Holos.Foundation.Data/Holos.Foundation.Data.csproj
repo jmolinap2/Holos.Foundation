@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>Holos.Data</PackageId>
     <Description>Seeds versionados y procesamiento por lotes en .NET.</Description>
     <PackageTags>data;seeding</PackageTags>
   </PropertyGroup>

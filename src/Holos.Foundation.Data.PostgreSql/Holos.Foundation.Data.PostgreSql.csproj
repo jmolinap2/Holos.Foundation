@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>Holos.PostgreSql</PackageId>
     <Description>Cargas binarias para PostgreSQL con EF Core.</Description>
     <PackageTags>data;seeding;ef-core;postgresql</PackageTags>
   </PropertyGroup>

@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Holos.Foundation.EntityFrameworkCore</RootNamespace>
+    <PackageId>Holos.EntityFrameworkCore</PackageId>
     <Description>Compañía activa implícita para ASP.NET Boilerplate (Abp.*): filtro global y asignación automática en inserciones.</Description>
   </PropertyGroup>
 

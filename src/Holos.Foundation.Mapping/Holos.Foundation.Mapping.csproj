@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <PackageId>Holos.Mapping</PackageId>
     <Description>Generador Rust de mapeos C# tipados y proyecciones LINQ. Requiere rustc al compilar.</Description>
   </PropertyGroup>
   <ItemGroup>

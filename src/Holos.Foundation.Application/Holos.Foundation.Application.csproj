@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Holos.Foundation.Application</RootNamespace>
+    <PackageId>Holos.Application</PackageId>
     <Description>Clases base de servicios de aplicación para ASP.NET Boilerplate: CRUD con compañía activa implícita.</Description>
   </PropertyGroup>
 

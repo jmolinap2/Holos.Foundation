@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>Holos.EFCore</PackageId>
     <Description>Seeds transaccionales y diagnóstico de comandos relacionales para EF Core.</Description>
     <PackageTags>data;seeding;ef-core</PackageTags>
   </PropertyGroup>

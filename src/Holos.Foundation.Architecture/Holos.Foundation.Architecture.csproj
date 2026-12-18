@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Holos.Foundation.Architecture</RootNamespace>
+    <PackageId>Holos.Architecture</PackageId>
     <Description>Guardas de arquitectura para proyectos de prueba: entidades con compañía sin DbSet, mensajes con texto fijo y paridad de diccionarios de localización. Devuelven la lista de infractores; no dependen de ningún framework de pruebas.</Description>
   </PropertyGroup>
 
