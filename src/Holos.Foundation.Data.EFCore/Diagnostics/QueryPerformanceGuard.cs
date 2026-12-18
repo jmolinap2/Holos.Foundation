@@ -36,6 +36,10 @@ public sealed class QueryPerformanceGuard : DbCommandInterceptor
         lock (_gate) return _metrics;
     }
 
+    /// <summary>
+    /// Acumula las métricas bajo bloqueo y cuenta repeticiones por huella del SQL; limita las huellas
+    /// retenidas para que medir consultas distintas no haga crecer el conjunto sin límite.
+    /// </summary>
     private void Record(DbCommand command, TimeSpan duration)
     {
         var hash = StringComparer.Ordinal.GetHashCode(command.CommandText);

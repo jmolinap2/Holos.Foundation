@@ -31,6 +31,10 @@ public static class CompanyFilterGuard
     }
 
     /// <summary>El ensamblado de partida y los que referencia que cumplan el filtro (por defecto los de sufijo <c>.Domain</c>).</summary>
+    /// <summary>
+    /// Recorre el grafo de referencias en anchura y carga cada ensamblado una sola vez; las referencias
+    /// opcionales que no puedan cargarse se omiten para permitir inspeccionar soluciones parciales.
+    /// </summary>
     public static IReadOnlyList<Assembly> DiscoverAssemblies(Assembly start, Func<AssemblyName, bool>? include = null)
     {
         include ??= name => name.Name != null && name.Name.EndsWith(".Domain", StringComparison.Ordinal);
@@ -52,6 +56,7 @@ public static class CompanyFilterGuard
         return result;
     }
 
+    /// <summary>Conserva los tipos que sí pudieron cargarse cuando faltan dependencias de otros tipos del ensamblado.</summary>
     private static IEnumerable<Type> SafeTypes(Assembly assembly)
     {
         try { return assembly.GetTypes(); }

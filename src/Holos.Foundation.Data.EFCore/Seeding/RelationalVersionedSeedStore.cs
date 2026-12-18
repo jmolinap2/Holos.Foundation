@@ -17,6 +17,10 @@ public abstract class RelationalVersionedSeedStore<TScope, TContext>(IDbContextF
     protected abstract Task<bool> IsAppliedAsync(TContext context, TScope scope, string seedId, CancellationToken cancellationToken);
     protected abstract void RecordApplied(TContext context, TScope scope, string seedId);
 
+    /// <summary>
+    /// Reintenta el paso con un contexto nuevo por intento, bloquea el ámbito antes de consultar el historial
+    /// y registra la semilla en la misma transacción que sus cambios para mantener la ejecución idempotente.
+    /// </summary>
     public async Task ExecuteAtomicallyAsync(TScope scope, string seedId,
         Func<TContext, CancellationToken, Task> apply, CancellationToken cancellationToken)
     {

@@ -60,6 +60,10 @@ public sealed class SchemaBootstrapper
         return new SchemaBootstrapper(Encoding.UTF8.GetString(payload[header.Length..]), db.GetType(), assembly);
     }
 
+    /// <summary>
+    /// Genera un único script con el historial y las migraciones ordenadas; rechaza cambios de modelo
+    /// pendientes y operaciones que exigen salir de la transacción para que el despliegue pueda ser atómico.
+    /// </summary>
     public static SchemaBootstrapper Prepare(DbContext db)
     {
         ArgumentNullException.ThrowIfNull(db);

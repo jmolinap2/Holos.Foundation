@@ -35,6 +35,12 @@ public static class PostgresBulk
         Func<NpgsqlBinaryImporter, T, CancellationToken, ValueTask> writeKey, CancellationToken cancellationToken = default)
         => ExecuteAsync(context, schema, table, keys, [], rows, writeKey, Operation.Delete, cancellationToken);
 
+    /// <summary>
+    /// Valida que las columnas cubran la clave primaria completa, carga las filas en una tabla temporal
+    /// y ejecuta una única operación SQL contra el destino dentro de la transacción activa.
+    /// La tabla temporal evita materializar el lote y la validación previa impide consumir filas
+    /// cuando la transacción o las claves no son válidas.
+    /// </summary>
     private static async Task<int> ExecuteAsync<T>(DbContext context, string schema, string table,
         IReadOnlyList<string> keys, IReadOnlyList<string> values, IEnumerable<T> rows,
         Func<NpgsqlBinaryImporter, T, CancellationToken, ValueTask> writeRow, Operation operation, CancellationToken ct)
@@ -59,6 +65,7 @@ public static class PostgresBulk
 
         // Resolve the actual primary key, including all scope columns, before consuming any rows.
         await using var command = new NpgsqlCommand("""
+            -- Read the database constraint, not EF metadata: the physical key may include scope columns.
             SELECT ARRAY(
                 SELECT a.attname::text
                 FROM pg_catalog.pg_constraint c
@@ -77,6 +84,7 @@ public static class PostgresBulk
         var keyList = string.Join(", ", keyNames);
         command.Parameters.Clear();
         command.CommandText = $"""
+            -- Stage only the requested columns; a temporary primary key rejects duplicate source keys early.
             CREATE TEMP TABLE {stage} ON COMMIT DROP AS SELECT {fields} FROM {target} WITH NO DATA;
             ALTER TABLE {source} ADD PRIMARY KEY ({keyList})
             """;
@@ -86,6 +94,7 @@ public static class PostgresBulk
         var alias = operation == Operation.Update ? "s" : "excluded";
         var assignments = string.Join(", ", names.Skip(keyCount).Select(n => $"{n} = {alias}.{n}"));
         var match = string.Join(" AND ", keyNames.Select(n => $"t.{n} = s.{n}"));
+        // UPDATE and DELETE join against the staged key set; upsert modes use the same keys as ON CONFLICT.
         command.CommandText = operation switch
         {
             Operation.Delete => $"DELETE FROM {target} AS t USING {source} AS s WHERE {match}",
@@ -93,6 +102,7 @@ public static class PostgresBulk
             _ => $"INSERT INTO {target} AS t ({fields}) SELECT {fields} FROM {source} ON CONFLICT ({keyList}) DO UPDATE SET {assignments}"
         };
         if (operation == Operation.Synchronize)
+            // IS DISTINCT FROM treats NULL as a comparable value, avoiding writes when every field is unchanged.
             command.CommandText += " WHERE " + string.Join(" OR ",
                 names.Skip(keyCount).Select(n => $"t.{n} IS DISTINCT FROM excluded.{n}"));
         int affected = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);

@@ -33,6 +33,10 @@ public static class BulkSeedRunner
         }
     }
 
+    /// <summary>
+    /// Consume una secuencia síncrona sin cargarla completa. Para arreglos crea una copia independiente
+    /// de cada lote; para otras secuencias mantiene un solo lote y espera su escritura antes de avanzar.
+    /// </summary>
     public static async Task<long> RunAsync<T>(IEnumerable<T> rows, int batchSize,
         Func<IReadOnlyList<T>, CancellationToken, Task> writeBatch,
         CancellationToken cancellationToken = default)

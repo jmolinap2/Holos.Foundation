@@ -67,6 +67,7 @@ public class LocalizableExceptionInterceptor : AbpInterceptorBase, ITransientDep
         };
     }
 
+    /// <summary>Traduce solo excepciones de negocio localizables y deja pasar intactas las demás.</summary>
     public override void InterceptSynchronous(IInvocation invocation)
     {
         try
@@ -79,6 +80,7 @@ public class LocalizableExceptionInterceptor : AbpInterceptorBase, ITransientDep
         }
     }
 
+    /// <summary>Espera la tarea devuelta para capturar excepciones que ocurren después de iniciar el método interceptado.</summary>
     protected override async Task InternalInterceptAsynchronous(IInvocation invocation)
     {
         var proceedInfo = invocation.CaptureProceedInfo();
@@ -93,6 +95,7 @@ public class LocalizableExceptionInterceptor : AbpInterceptorBase, ITransientDep
         }
     }
 
+    /// <summary>Variante genérica que conserva el resultado mientras traduce excepciones de la tarea.</summary>
     protected override async Task<TResult> InternalInterceptAsynchronous<TResult>(IInvocation invocation)
     {
         var proceedInfo = invocation.CaptureProceedInfo();

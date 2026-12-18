@@ -57,6 +57,7 @@ public abstract class CodedCompanyCrudAppService<TEntity, TEntityDto, TPrimaryKe
         return await base.UpdateAsync(input);
     }
 
+    /// <summary>Busca códigos iguales dentro del alcance visible y omite el registro actual solo durante una edición.</summary>
     private async Task EnsureCodeIsUniqueAsync(string code, TPrimaryKey? excludedId, bool hasExcludedId)
     {
         var ids = await AsyncQueryableExecuter.ToListAsync(Repository.GetAll().Where(x => x.Code == code).Select(x => x.Id));

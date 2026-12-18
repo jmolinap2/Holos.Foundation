@@ -72,6 +72,7 @@ public static class LocalizationDictionaryGuard
         return problems;
     }
 
+    /// <summary>Normaliza los marcadores de formato para comparar sus conjuntos sin depender del orden.</summary>
     private static string Markers(string? text) =>
         string.Join("|", Placeholder.Matches(text ?? string.Empty).Select(m => m.Value).Distinct().OrderBy(m => m, StringComparer.Ordinal));
 }

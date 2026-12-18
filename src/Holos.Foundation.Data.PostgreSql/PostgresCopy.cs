@@ -51,6 +51,7 @@ public static class PostgresCopy
         }
     }
 
+    /// <summary>Escapa un identificador PostgreSQL como una sola unidad y rechaza el carácter NUL.</summary>
     internal static string QuoteIdentifier(string value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);

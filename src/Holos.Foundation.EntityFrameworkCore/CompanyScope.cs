@@ -27,6 +27,10 @@ public static class CompanyScope
     /// Filtro de la compañía activa, combinado con <paramref name="existing"/> (por ejemplo el de inquilino y borrado lógico de ABP).
     /// Sin compañía activa y con el filtro activo no se devuelve nada (cierra por defecto).
     /// </summary>
+    /// <summary>
+    /// Sustituye el parámetro del filtro de compañía por el del filtro existente antes de unir ambos con AND,
+    /// de modo que Entity Framework reciba una sola expresión con un único parámetro de entidad.
+    /// </summary>
     public static Expression<Func<TEntity, bool>>? Combine<TEntity>(
         ICompanyFilterContext context, Expression<Func<TEntity, bool>>? existing)
         where TEntity : class

@@ -37,6 +37,7 @@ public static class PerformanceRegressionGuard
         ArgumentOutOfRangeException.ThrowIfNegative(sample.AllocatedBytes);
     }
 
+    /// <summary>Calcula la mediana sin sumar los dos valores centrales, evitando desbordamiento.</summary>
     private static long Middle(IEnumerable<long> values)
     {
         var sorted = values.Order().ToArray();

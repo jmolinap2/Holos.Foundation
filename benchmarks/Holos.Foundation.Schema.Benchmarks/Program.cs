@@ -106,18 +106,21 @@ HolosCoreOpsDbContext Context(string name)
 static async Task<string[]> Snapshot(NpgsqlConnection connection)
 {
     await using var command = new NpgsqlCommand("""
+        -- Capture user-defined relations once so each catalog section describes the same object set.
         WITH objects AS (
             SELECT c.oid, c.relkind, format('%I.%I', n.nspname, c.relname) AS name
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
             WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_%'
         )
         SELECT relkind::text, name FROM objects
+        -- Include column shape and generated/default expressions, not just table names.
         UNION ALL
         SELECT 'column', concat_ws('|',o.name,a.attnum,a.attname,format_type(a.atttypid,a.atttypmod),
             a.attnotnull,a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid))
         FROM objects o JOIN pg_attribute a ON a.attrelid=o.oid
         LEFT JOIN pg_attrdef d ON d.adrelid=o.oid AND d.adnum=a.attnum
         WHERE a.attnum>0 AND NOT a.attisdropped AND o.relkind IN ('r','p','v')
+        -- Add constraints, indexes, views, triggers, sequences and routines to the structural snapshot.
         UNION ALL
         SELECT 'constraint', concat_ws('|',o.name,c.conname,pg_get_constraintdef(c.oid),c.convalidated)
         FROM objects o JOIN pg_constraint c ON c.conrelid=o.oid
@@ -144,6 +147,7 @@ static async Task<string[]> Snapshot(NpgsqlConnection connection)
     foreach (string table in tables)
     {
         // Names are quoted by format('%I.%I') in the catalog query.
+        // Hash rows in stable order and keep only the digest in the benchmark snapshot.
         command.CommandText = $"SELECT md5(coalesce(string_agg(v, ',' ORDER BY v), '')) FROM (SELECT to_jsonb(t)::text AS v FROM {table} t) q";
         rows.Add($"data:{table}:{await command.ExecuteScalarAsync()}");
     }
