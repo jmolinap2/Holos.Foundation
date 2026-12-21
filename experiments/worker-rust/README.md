@@ -16,6 +16,15 @@ conjunto de ambos procesos con iguales trabajos, tiempos de espera y errores.
 El aislamiento por inquilino, la reconexión y la recuperación tras fallos
 requieren diseño y pruebas antes de cualquier integración.
 
+El coordinador utiliza una cola de 64 comandos y descarta líneas de más de 16
+bytes. La entrada saturada aplica contrapresión. El reloj se comprueba antes de
+consumir cada comando para que una ráfaga continua no impida la revisión periódica.
+Las pruebas de gate.rs verifican propiedad única, agrupación de 16 000 avisos y
+1 000 carreras entre finalización y aviso. Compilar ese archivo con
+`rustc --edition=2021 --test experiments/worker-rust/gate.rs -o gate-tests` y ejecutar
+el binario. La prueba Node comprueba también recuperación después de entrada inválida.
+Estas pruebas solo validan la coordinación en memoria.
+
 ## Resultado del 21 de diciembre de 2026
 
 En Windows, compilación `rustc -O` y cinco procesos independientes. El
