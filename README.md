@@ -2,6 +2,10 @@
 
 Herramientas reutilizables para .NET 10 con paquetes independientes de datos, mapeo e integración con ASP.NET Boilerplate.
 
+La [base experimental para aplicaciones web](web/README.md) incluye utilidades
+TypeScript para compartir operaciones concurrentes y una caché acotada por contexto.
+Todavía no está publicada ni integrada en HolosCoreOps.
+
 ## Caja de herramientas
 
 | Paquete | Herramientas | Cuándo usarlas |
