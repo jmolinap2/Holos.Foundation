@@ -1,5 +1,8 @@
 # Holos.Foundation
 
+El [plan general de rendimiento](docs/plan-rendimiento.md) reúne las decisiones,
+dependencias, criterios de aceptación y pruebas pendientes de Foundation y HolosCoreOps.
+
 Herramientas reutilizables para .NET 10 con paquetes independientes de datos, mapeo e integración con ASP.NET Boilerplate.
 
 La [base experimental para aplicaciones web](web/README.md) incluye utilidades

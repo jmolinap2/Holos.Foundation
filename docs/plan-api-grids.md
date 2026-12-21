@@ -1,5 +1,8 @@
 # Plan técnico de consultas, recursos de API y grids
 
+Este documento desarrolla el frente de consultas y tablas del [plan general de rendimiento](plan-rendimiento.md).
+La numeración de fases es interna a este frente.
+
 Propuesta del 21 de diciembre de 2026. Estado inicial pendiente de medir en Holos.
 Este documento sirve para implementar y revisar cambios. Cada entrega debe enlazar su
 evidencia y actualizar el estado de la fase correspondiente.
