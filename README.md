@@ -1,5 +1,16 @@
 # Holos.Foundation
 
+## Holos.Worker
+
+[ScanGate](src/Holos.Worker/ScanGate.cs) agrupa señales concurrentes dentro del
+proceso. Compilar con `cargo build --release --manifest-path src/Holos.Worker/Cargo.toml`
+y colocar la biblioteca nativa junto al ensamblado del adaptador. El consumidor
+que recibe true de Request ejecuta una pasada y llama Complete incluso al fallar.
+Mientras Complete devuelva true ejecuta otra pasada. Una instancia por cola.
+El motor queda fijo al construir la instancia y conserva una alternativa administrada
+si falta la biblioteca. El consumidor mantiene temporizador, persistencia y reintentos.
+Ver el [inventario de Holos](docs/worker/paridad-holos.md).
+
 El [plan general de rendimiento](docs/plan-rendimiento.md) reúne las decisiones,
 dependencias, criterios de aceptación y pruebas pendientes de Foundation y HolosCoreOps.
 

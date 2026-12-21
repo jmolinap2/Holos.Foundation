@@ -27,8 +27,6 @@ La integración de este prototipo mantendría el Worker C# y añadiría otro pro
 Por ello no se aplica como sustituto. La comparación funcional y de rendimiento
 del reemplazo completo sigue pendiente.
 
-Ejecutar desde la raíz `node experiments/worker-rust/compare.cjs`. Requiere Docker
-y un contenedor holos-worker existente. Compila el candidato, toma diez muestras
-y elimina únicamente el contenedor temporal creado. Los datos crudos se guardan
-en obj/rust-comparison. El script no extrae variables de entorno ni credenciales.
+Captura histórica del prototipo retirado. El script original se conserva en el
+commit 8c2c199. Estas cifras no miden la biblioteca integrada en el proceso.
 Las [muestras conservadas](comparacion-linux.csv) permiten comprobar los promedios.

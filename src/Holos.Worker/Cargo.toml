@@ -1,0 +1,9 @@
+[package]
+name = "holos_worker"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib", "rlib"]

@@ -1,43 +1,33 @@
-use std::sync::Mutex;
-
-#[derive(Default)]
-struct State {
-    running: bool,
-    pending: bool,
-}
+use std::sync::atomic::{AtomicU32, Ordering::AcqRel};
 
 /// One owner executes scans. Wakes while running request one additional scan.
 #[derive(Default)]
+#[repr(transparent)]
 pub struct ScanGate {
-    state: Mutex<State>,
+    // 0 idle, 1 active, 2 active with a pending pass.
+    state: AtomicU32,
 }
 
 impl ScanGate {
     pub fn request(&self) -> bool {
-        let mut state = self.state.lock().expect("scan state poisoned");
-        if state.running {
-            state.pending = true;
-            false
-        } else {
-            state.running = true;
-            true
-        }
+        self.state.fetch_update(AcqRel, std::sync::atomic::Ordering::Acquire,
+            |s| Some(if s == 0 { 1 } else { 2 })) == Ok(0)
     }
 
     /// Called by the owner even after a failed scan. Returns true for another pass.
     pub fn complete(&self) -> bool {
-        let mut state = self.state.lock().expect("scan state poisoned");
-        if !state.running {
-            return false;
-        }
-        if state.pending {
-            state.pending = false;
-            true
-        } else {
-            state.running = false;
-            false
-        }
+        self.state.fetch_update(AcqRel, std::sync::atomic::Ordering::Acquire,
+            |s| Some(s.saturating_sub(1))) == Ok(2)
     }
+}
+
+/// # Safety
+/// Caller pins an aligned, initially zero u32 for this call. All concurrent
+/// accesses must use this ABI. Only the current owner may complete a pass.
+#[no_mangle]
+pub unsafe extern "C" fn holos_scan_v1(state: *const ScanGate, complete: u32) -> u32 {
+    let gate = unsafe { &*state };
+    u32::from(if complete == 0 { gate.request() } else { gate.complete() })
 }
 
 #[cfg(test)]
