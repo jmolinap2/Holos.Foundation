@@ -28,9 +28,9 @@ La prueba funcional se ejecuta con `node experiments/worker-rust/test.cjs obj/wo
 El contenedor Worker existente mostró 265,2 MiB en una lectura puntual
 de Docker. Es otro sistema operativo y otra carga, por lo que no es una
 comparación equivalente. El proceso Rust todavía no escucha PostgreSQL,
-no consulta inquilinos y no ejecuta trabajos. Su temporizador se reinicia
-ante cada entrada, comportamiento que tampoco equivale al temporizador
-periódico actual. Integrarlo hoy sumaría otro proceso sin permitir detener
+no consulta inquilinos y no ejecuta trabajos. El temporizador se modificó
+para no reiniciar el plazo con cada aviso y se probó en un ensayo de señales.
+Integrarlo hoy sumaría otro proceso sin permitir detener
 el Worker, y no demuestra ninguna reducción de RAM. Se descarta la integración
 de este prototipo. Falta construir y comparar una implementación funcional
 completa para evaluar la sustitución.

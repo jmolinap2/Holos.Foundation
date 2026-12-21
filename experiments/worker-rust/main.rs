@@ -1,7 +1,7 @@
 use std::io::{self, BufRead, Write};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // Prototipo aislado. El consumidor confirma cada pasada con "done".
 fn main() -> io::Result<()> {
@@ -17,11 +17,16 @@ fn main() -> io::Result<()> {
     });
     let mut running = false;
     let mut pending = false;
+    let interval = Duration::from_secs(seconds);
+    let mut next_tick = Instant::now() + interval;
     let mut out = io::stdout().lock();
     loop {
-        let event = match rx.recv_timeout(Duration::from_secs(seconds)) {
+        let event = match rx.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
             Ok(event) => event,
-            Err(mpsc::RecvTimeoutError::Timeout) => "wake".into(),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                next_tick = Instant::now() + interval;
+                "wake".into()
+            },
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         };
         match event.as_str() {
