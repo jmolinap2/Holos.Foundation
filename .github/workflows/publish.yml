@@ -36,17 +36,19 @@ jobs:
           dotnet-version: 10.0.x
       - name: Versión desde la etiqueta
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-      - run: dotnet test --nologo
+      - name: Compilar una vez con la versión que se publicará
+        run: dotnet build -c Release -p:Version="$VERSION" --nologo
+      - run: dotnet test -c Release --no-build --nologo
       - name: Probar COPY con PostgreSQL
         env:
           HOLOS_TEST_POSTGRES: Host=localhost;Port=5432;Database=holos_test;Username=holos;Password=holos
-        run: dotnet test test/Holos.Foundation.PostgreSql.Tests -c Release --nologo --logger "console;verbosity=detailed"
+        run: dotnet test test/Holos.Foundation.PostgreSql.Tests -c Release -p:Version="$VERSION" --nologo --logger "console;verbosity=detailed"
       - name: Probar el generador y los mapeos
         run: |
           rustc --edition=2021 --test src/Holos.Foundation.Mapping/build/mapper.rs -o "$RUNNER_TEMP/mapper-tests"
           "$RUNNER_TEMP/mapper-tests"
-          dotnet test test/Holos.Foundation.Mapping.Tests --nologo
-      - run: dotnet pack -c Release -p:Version="$VERSION" -o nupkg --nologo
+          dotnet test test/Holos.Foundation.Mapping.Tests -c Release -p:Version="$VERSION" --nologo
+      - run: dotnet pack -c Release --no-build -p:Version="$VERSION" -o nupkg --nologo
       - name: Login en NuGet (Trusted Publishing)
         uses: NuGet/login@v1
         id: login

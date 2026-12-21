@@ -16,6 +16,25 @@ al cerrar sesión, cambiar permisos o modificar datos. La caché guarda referenc
 mutables y no sustituye la autorización del servidor. El tiempo se comprueba al leer.
 No usar datos sensibles sin una política adecuada para la aplicación.
 
+Para limitar también el peso de los valores y compartir lecturas simultáneas se puede usar
+el tercer argumento del constructor y `getOrLoad`.
+
+```ts
+const cache = new ScopedCache<Uint8Array>(40, Date.now, {
+  maximumBytes: 1024 * 1024,
+  sizeOf: value => value.byteLength,
+});
+const key = JSON.stringify([permissionVersion, language, catalogId]);
+const bytes = await cache.getOrLoad(scope, key, 30_000, fetchCatalog);
+```
+
+El tamaño declarado mide el valor al insertarlo. Excluye claves, objetos de control,
+operaciones pendientes y memoria compartida de vistas. Usar valores inmutables y
+limitar la concurrencia en el consumidor. La primera carga fija la caducidad.
+Después de `delete`, `clear` o una escritura más reciente, el resultado anterior
+queda fuera de la caché. Quien conserve la promesa original aún puede recibirlo.
+Antes de mostrar la respuesta comprobar que la sesión y el contexto siguen vigentes.
+
 ## Medición inicial
 
 Ensayo sintético local del 21 de diciembre de 2026 con Node 24.14.0 y pnpm 11.2.2.

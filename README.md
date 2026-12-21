@@ -373,6 +373,20 @@ Las guardas devuelven incidencias: el proyecto de pruebas debe comprobar que est
 
 ## Seeds versionados
 
+En `Holos.Data`, cuando una versión depende de otras, declarar las relaciones por Id
+antes de iniciar la primera transacción.
+
+```csharp
+var runner = VersionedSeedRunner<int, DbContext>.WithDependencies(
+    store, steps, [("usuarios.v1", "roles.v1"), ("roles.v1", "permisos.v1")]);
+await runner.RunAsync(tenantId, cancellationToken);
+```
+
+El plan rechaza ciclos y referencias desconocidas. Cada paso confirmado conserva su
+propio historial aunque falle uno posterior. Declarar toda precedencia necesaria,
+incluida la de pasos independientes que antes dependían del orden de la lista.
+El adaptador de almacenamiento sigue controlando el bloqueo por ámbito y la transacción.
+
 Ver [contrato, transacciones y límites del ejecutor](src/Holos.Foundation.EntityFrameworkCore/Seeding/README.md).
 Foundation no decide qué campos puede editar un usuario ni qué catálogo pertenece al sistema.
 Esa política vive en el dominio del producto y debe aplicarse también a la API.

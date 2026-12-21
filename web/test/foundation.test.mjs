@@ -2,6 +2,35 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RequestDeduplicator, ScopedCache } from '../dist/index.js';
 
+test('byte budget evicts by recency and releases expired and oversized entries', () => {
+  let now = 0;
+  const cache = new ScopedCache(10, () => now, { maximumBytes: 5, sizeOf: v => v.byteLength });
+  const scope = { principal: 'a', tenant: 'b', company: 'c' };
+  for (const k of ['a', 'b', 'c']) cache.set(scope, k, new Uint8Array(2), 10);
+  assert.equal(cache.get(scope, 'a').hit, false);
+  assert.equal(cache.bytes, 4);
+  cache.set(scope, 'b', new Uint8Array(6), 10);
+  assert.equal(cache.bytes, 2);
+  now = 10;
+  assert.equal(cache.get(scope, 'c').hit, false);
+  assert.equal(cache.bytes, 0);
+});
+
+test('an old read cannot repopulate after invalidation or displace a new read', async () => {
+  const cache = new ScopedCache(2);
+  const scope = { principal: 'a', tenant: 'b', company: 'c' };
+  let finish;
+  const old = cache.getOrLoad(scope, 'k', 1000, () => new Promise(r => { finish = r; }));
+  assert.equal(old, cache.getOrLoad(scope, 'k', 1000, () => assert.fail()));
+  await Promise.resolve();
+  cache.clear();
+  await assert.rejects(cache.getOrLoad(scope, 'k', 1000, async () => { throw Error('failed'); }));
+  await cache.getOrLoad(scope, 'k', 1000, async () => 'new');
+  finish('old');
+  await old;
+  assert.equal(cache.get(scope, 'k').value, 'new');
+});
+
 test('concurrent calls share one operation and the key is released on success', async () => {
   const d = new RequestDeduplicator();
   let calls = 0;
