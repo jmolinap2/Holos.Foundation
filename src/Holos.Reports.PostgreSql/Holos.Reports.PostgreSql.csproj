@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.1.0-preview.1</Version>
+    <Description>Native PostgreSQL sales CSV report runner for Linux x64.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="obj/native/holos-sales-csv" Pack="true" PackagePath="runtimes/linux-x64/native/" />
+  </ItemGroup>
+</Project>

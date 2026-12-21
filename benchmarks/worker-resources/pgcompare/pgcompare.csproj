@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <HolosCoreOpsPath Condition="'$(HolosCoreOpsPath)' == ''">../../../../HolosCoreOps</HolosCoreOpsPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Npgsql"><HintPath>$(HolosCoreOpsPath)/aspnet-core/test/HolosCoreOps.Tests/bin/Release/net11.0/Npgsql.dll</HintPath></Reference>
+    <Reference Include="HolosCoreOps.Application"><HintPath>$(HolosCoreOpsPath)/aspnet-core/test/HolosCoreOps.Tests/bin/Release/net11.0/HolosCoreOps.Application.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

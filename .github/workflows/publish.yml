@@ -7,9 +7,51 @@ name: Publicar paquetes en nuget.org
 # y la variable de repositorio NUGET_USER con el nombre de usuario de nuget.org dueño de la política.
 on:
   push:
-    tags: ['v*', 'worker-v*']
+    tags: ['v*', 'worker-v*', 'report-v*']
 
 jobs:
+  reports:
+    if: startsWith(github.ref_name, 'report-v')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: holoslab
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94.0
+      - working-directory: src/Holos.Reports.PostgreSql
+        env:
+          HOLOS_REPORT_TEST_DATABASE: postgresql://postgres:holoslab@localhost/postgres
+        run: |
+          cargo test --locked
+          cargo test --locked --test postgres_parity -- --ignored
+          cargo build --locked --release
+          mkdir -p obj/native
+          cp target/release/holos_reports_postgresql obj/native/holos-sales-csv
+          dotnet pack -c Release -p:Version="${GITHUB_REF_NAME#report-v}" -o ../../nupkg
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - run: dotnet nuget push "nupkg/Holos.Reports.PostgreSql.*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
   worker:
     if: startsWith(github.ref_name, 'worker-v')
     runs-on: ubuntu-latest
