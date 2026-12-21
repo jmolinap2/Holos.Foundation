@@ -7,10 +7,34 @@ name: Publicar paquetes en nuget.org
 # y la variable de repositorio NUGET_USER con el nombre de usuario de nuget.org dueño de la política.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'worker-v*']
 
 jobs:
+  worker:
+    if: startsWith(github.ref_name, 'worker-v')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - working-directory: src/Holos.Worker
+        run: |
+          mkdir -p obj
+          rustc --edition=2021 --test lib.rs -o obj/tests
+          obj/tests
+          rustc --edition=2021 --crate-type cdylib -O -C strip=symbols lib.rs -o obj/libholos_worker.so
+          dotnet pack -c Release -p:Version="${GITHUB_REF_NAME#worker-v}" -o ../../nupkg
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - run: dotnet nuget push "nupkg/Holos.Foundation.Worker.*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
   publish:
+    if: startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     services:
       postgres:

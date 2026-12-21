@@ -2,6 +2,10 @@
 
 ## Holos.Worker
 
+NuGet `Holos.Foundation.Worker` ofrece coordinación de señales en .NET 10+
+con Rust opcional en Linux x64. No ejecuta trabajos de negocio. La etiqueta
+`worker-v0.1.0-preview.1` publica solo este componente. [Mediciones](docs/worker/medicion.md).
+
 [ScanGate](src/Holos.Worker/ScanGate.cs) agrupa señales concurrentes dentro del
 proceso. Compilar con `cargo build --release --manifest-path src/Holos.Worker/Cargo.toml`
 y colocar la biblioteca nativa junto al ensamblado del adaptador. El consumidor
