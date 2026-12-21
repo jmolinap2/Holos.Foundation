@@ -347,6 +347,9 @@ Regenerarlo con cada publicación y mantener idéntica la configuración del mod
 
 ## Paginación
 
+El [plan técnico de API y grids](docs/plan-api-grids.md) define el contrato propuesto,
+las pruebas de aislamiento y cómo comparar consumo y rendimiento antes de extenderlo.
+
 Partir de una consulta **ya filtrada, autorizada y ordenada de forma determinista**, preferiblemente
 con Id como desempate. `ToPagedResultAsync` recibe un delegado de mapeo y materializa entidades;
 `ToPagedProjectionAsync` recibe una expresión traducible a SQL. Ambos leen sin seguimiento.
