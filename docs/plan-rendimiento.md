@@ -230,6 +230,43 @@ En HolosCoreOps consultar los siguientes archivos junto con el historial del flu
   `permisos-iniciales-2026-12-17.md` en la misma carpeta para esquema y acceso.
 - `docs/validacion/rendimiento/mapperly-registro-2026-12-17.md` para costes del registro.
 
-Estado de los frentes A–H al publicar el plan, pendientes de nueva validación
-integrada. Conservar las evidencias históricas y añadir cada resultado con fecha,
-incluidos ensayos descartados y motivos.
+### Primera entrega parcial de A, C y E, 21 de diciembre de 2026
+
+HolosCoreOps local `5ca0fcd882f9ab293c4aab10023f6b16d818a812`, 2026-12-21T11:31:24-05:00,
+árbol `1cfe2875de1bf45e5946ed0dd78b89462afe4031`. Referencia b2645d89.
+El listado GetMyJobsAsync proyecta metadatos y disponibilidad en SQL. La descarga
+mantiene controles y lectura del contenido. Se verificó la traducción con Npgsql
+y se ejecutaron 32 pruebas de reportes. El contexto de traducción no abre conexión.
+
+Para aislar el coste de devolver binarios, configurar HOLOS_BENCH_CONNECTION en
+un entorno de laboratorio y ejecutar desde la raíz
+`dotnet run --file benchmarks/report-list.cs -c Release`. El [ensayo](../benchmarks/report-list.cs)
+crea una tabla temporal de 20 archivos sintéticos de 1 MiB. Windows, PostgreSQL
+17 local, SDK 11.0.101 y Npgsql 10.0.3. Medias por consulta y asignaciones globales
+del proceso de prueba, con orden invertido en la segunda tanda.
+
+| Tanda | Contenido completo | Solo disponibilidad | Bytes completos / disponibilidad |
+| --- | ---: | ---: | ---: |
+| Primera pareja, una conexión compartida | 30,117 ms | 1,042 ms | 23 237 696 / 1 064 |
+| 100 lecturas | 12,237 ms | 0,109 ms | 20 975 819 / 456 |
+| 100 lecturas | 13,207 ms | 0,073 ms | 20 975 696 / 456 |
+
+La primera pareja no representa dos arranques independientes. La variante SQL
+aislada usa octet_length y excluye el coste de HTTP, DTO, EF, filtros y permisos.
+Quedan pendientes tiempos HTTP en frío y caliente y RAM residente de API y Worker.
+
+Angular difiere el registro de AG Grid hasta cargar la tabla analítica. Compilación
+de producción anterior y actual, 7,36 a 6,27 MB iniciales y 994,44 a 748,51 kB de
+transferencia estimada. Hay ediciones locales previas en angular.json y package.json
+fuera del commit. Medir primera visita a reportes antes de atribuir mejora de latencia.
+Se mantienen los avisos de compilación de estilos y dependencias. Chrome Headless
+ejecutó tres pruebas de búsqueda, precisión, pie, filtros tipados y renderizado.
+Se eligió provisionalmente 65vh para más de 500 filas sin paginar con altura automática.
+Validar impresión y accesibilidad antes de generalizar ese umbral.
+
+Desde HolosCoreOps ejecutar `dotnet test aspnet-core/test/HolosCoreOps.Tests --filter FullyQualifiedName~OnDemandReport`.
+Desde angular ejecutar `pnpm exec ng build --configuration production --stats-json`
+y `pnpm exec ng test --watch=false --browsers=ChromeHeadless --include=src/shared/components/holos-smart-table/*.spec.ts`.
+Para revertir esta entrega aislada restaurar la proyección y el registro anteriores
+mediante reversión del commit de integración. No requiere migración de datos.
+Los demás frentes siguen abiertos.
