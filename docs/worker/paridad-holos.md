@@ -1,5 +1,46 @@
 # Inventario inicial de paridad del Worker de Holos
 
+## Estado de desarrollo
+
+Foundation incorpora un host periódico en Rust con detención cooperativa,
+aislamiento de fallos y estado por tarea. Con la característica opcional
+`postgres`, incluye las consultas de latido y estado de la cola ABP. Las
+consultas aceptan una conexión administrada por el llamador y preparan los
+mensajes de alerta por trabajos abandonados, reintentos y cola detenida. El
+envío de alertas todavía no está implementado. La ejecución de
+trabajos ABP, los envíos y alertas, la selección de bases por inquilino y el
+resto de los componentes siguen pendientes de migrar. Estas piezas no están
+conectadas al Worker de Holos ni equivalen a un reemplazo.
+
+La cola también tiene una lectura preliminar de trabajos vencidos con el orden
+de prioridad, intentos y próxima ejecución que documenta ABP. La política de
+reintentos reproduce los valores predeterminados de ABP 10.3 y admite ajustar
+el intervalo, factor y tiempo máximo. El ejecutor experimental reclama una fila
+con bloqueo PostgreSQL, invoca un callback y confirma su resultado o reintento.
+La prueba aislada verifica que dos ejecutores Rust no reclamen la misma fila.
+El Worker ABP actual no respeta esos bloqueos en su selección, así que ambos
+no pueden consumir la misma cola. Una caída después de un efecto externo puede
+repetir el trabajo y exige idempotencia. Los tipos se registran como nombres de
+ensamblados .NET, por lo que ejecutar todas las extensiones requiere implementar
+y verificar su despacho.
+
+Hay un puente experimental que arranca Holos en modo de un solo trabajo y
+despacha el tipo .NET registrado en la cola. El modo evita arrancar los timers y
+el consumidor ABP dentro del proceso auxiliar. La prueba con una base temporal
+ejecutó un trabajo fiscal sin datos y comprobó su reintento con argumentos
+inválidos. No certifica los efectos fiscales ni los demás tipos de trabajo.
+El binario `holos-worker-lab` está restringido a laboratorio, sin TLS, y no
+es un reemplazo del proceso de Holos. La evidencia está en
+[`validacion-cola-2026-12-22.md`](validacion-cola-2026-12-22.md).
+Referencia del paquete instalado, commit
+[`0957dc99`](https://github.com/aspnetboilerplate/aspnetboilerplate/blob/0957dc992b9176ff8653d0a2126fad56344381df/src/Abp/BackgroundJobs/BackgroundJobManager.cs).
+
+El scheduler se prueba con `rustc --edition=2021 --test src/Holos.Worker/lib.rs`.
+La prueba de PostgreSQL requiere una base temporal vacía y se ejecuta con
+`HOLOS_WORKER_TEST_DATABASE=<conexion> cargo test --manifest-path src/Holos.Worker/Cargo.toml --features postgres -- --ignored`.
+No publicar credenciales en los resultados. El llamador configura TLS y debe
+proveer una conexión compatible con la base del host.
+
 Revisión estática de HolosCoreOps en b14cc778, 21 de diciembre de 2026.
 El prototipo Rust no cubre las funciones de esta lista. Cada adaptación necesita
 pruebas con la versión vigente de Holos y PostgreSQL.
