@@ -7,7 +7,7 @@
     <Description>Generador escrito en Rust para mapeos C# y proyecciones LINQ. Incluye binarios para Windows y Linux x64 y no requiere instalar Rust para consumir el paquete.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <None Update="build/Holos.Mapping.targets" Pack="true" PackagePath="build/" />
+    <None Update="build/Holos.Mapping.targets" Pack="true" PackagePath="build/Holos.Mapping.targets" />
     <None Include="obj/native/win-x64/mapper.exe" Pack="true" PackagePath="tools/win-x64/" />
     <None Include="obj/native/linux-x64/mapper" Pack="true" PackagePath="tools/linux-x64/" />
   </ItemGroup>
