@@ -102,6 +102,7 @@ public class MappingTests
         Assert.Null(dto.Secret);
         Assert.Empty(CustomerMap.MapMany([]));
         Assert.Equal("Ana", OrderMap.Map(new Order(1, customer)).Label);
+        Assert.Equal("Ana", OrderYamlMap.Map(new Order(1, customer)).Label);
     }
 
     [Fact]

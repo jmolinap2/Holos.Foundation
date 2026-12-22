@@ -201,14 +201,59 @@ public static partial class {class}RegistryAdapter
     Ok(code)
 }
 
+/// Reads the YAML subset used by `*.holosmap.yml` and converts it to the line format.
+/// Only `mapper`, `from`, `to`, `mode` and a `members` list are accepted, so VS Code can
+/// highlight the file as YAML while this generator stays dependency-free.
+fn from_yaml(input: &str) -> Result<String, String> {
+    let (mut mapper, mut source, mut target, mut mode) = (None, None, None, String::new());
+    let mut members = Vec::new();
+    let mut in_members = false;
+    for (index, raw) in input.trim_start_matches('\u{feff}').lines().enumerate() {
+        let line_no = index + 1;
+        let text = raw.split(" #").next().unwrap_or("").trim_end();
+        let line = text.trim();
+        if line.is_empty() || line.starts_with('#') { continue; }
+        if let Some(item) = line.strip_prefix("- ") {
+            if !in_members { return Err(format!("Line {line_no}: list item outside members")); }
+            let item = item.trim();
+            members.push(match item.split_once(':') {
+                Some((dest, src)) => format!("{} = {}", dest.trim(), src.trim()),
+                None => item.to_string(),
+            });
+            continue;
+        }
+        let Some((key, value)) = line.split_once(':') else {
+            return Err(format!("Line {line_no}: expected key: value"));
+        };
+        let value = value.trim();
+        in_members = false;
+        match key.trim() {
+            "mapper" => mapper = Some(value.to_string()),
+            "from" => source = Some(value.to_string()),
+            "to" => target = Some(value.to_string()),
+            "mode" => mode = value.to_string(),
+            "members" if value.is_empty() => in_members = true,
+            other => return Err(format!("Line {line_no}: unknown key: {other}")),
+        }
+    }
+    let (Some(mapper), Some(source), Some(target)) = (mapper, source, target) else {
+        return Err("Expected mapper, from and to".into());
+    };
+    Ok(format!("{mapper} {source} -> {target} {mode}\n{}", members.join("\n")))
+}
+
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().collect();
     let [_, input, output] = args.as_slice() else {
-        eprintln!("Usage: mapper input.holosmap output.g.cs");
+        eprintln!("Usage: mapper input.holosmap[.yml] output.g.cs");
         return ExitCode::FAILURE;
     };
     match fs::read_to_string(input).map_err(|e| e.to_string())
-        .and_then(|text| generate(&text))
+        .and_then(|text| {
+            let path = input.to_string_lossy();
+            if path.ends_with(".yml") || path.ends_with(".yaml") { from_yaml(&text).and_then(|t| generate(&t)) }
+            else { generate(&text) }
+        })
         .and_then(|code| fs::write(output, code).map_err(|e| e.to_string())) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -233,4 +278,19 @@ fn directions_are_explicit() {
     assert!(update.contains("MapInto"));
     assert!(!update.contains("new B"));
     assert!(generate("Example.Mapper A -> B unknown\nId").is_err());
+}
+
+#[test]
+fn yaml_equals_line_format() {
+    let yaml = "# comment\nmapper: Example.Mapper\nfrom: A\nto: B\nmode: both\nmembers:\n  - Id\n  - Label: Customer.Name # inline\n";
+    let lines = "Example.Mapper A -> B both\nId\nLabel = Customer.Name";
+    assert_eq!(generate(&from_yaml(yaml).unwrap()).unwrap(), generate(lines).unwrap());
+}
+
+#[test]
+fn invalid_yaml_fails() {
+    for yaml in ["mapper: A.M\nfrom: A\nto: B\nextra: 1\nmembers:\n  - Id", "mapper: A.M\nfrom: A\n- Id",
+                 "mapper: A.M\nfrom: A\nto: B", "mapper A.M"] {
+        assert!(from_yaml(yaml).and_then(|t| generate(&t)).is_err(), "{yaml}");
+    }
 }

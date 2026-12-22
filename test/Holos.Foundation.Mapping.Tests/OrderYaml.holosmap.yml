@@ -1,0 +1,7 @@
+# Mismo mapa que Order.holosmap, en el formato YAML que VS Code reconoce.
+mapper: Holos.Tests.OrderYamlMap
+from: Order
+to: CustomerDto
+members:
+  - Id
+  - Label: Customer.Name

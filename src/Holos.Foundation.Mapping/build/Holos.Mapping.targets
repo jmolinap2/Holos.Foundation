@@ -4,7 +4,7 @@
     <DefineConstants Condition="'$(HolosMapperlyLists)' == 'true'">$(DefineConstants);HOLOS_MAPPERLY_LISTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <HolosMap Include="**/*.holosmap" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
+    <HolosMap Include="**/*.holosmap;**/*.holosmap.yml;**/*.holosmap.yaml" Exclude="$(DefaultItemExcludes);$(DefaultExcludesInProjectFolder)" />
   </ItemGroup>
   <Target Name="PrepareHolosMapper">
     <PropertyGroup>

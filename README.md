@@ -194,6 +194,23 @@ Name
 CategoryName = Category.Name
 ```
 
+También se admite un formato YAML, que VS Code reconoce sin configuración y resalta con colores.
+Usar la extensión `.holosmap.yml` (o `.holosmap.yaml`); es el mismo mapa y genera el mismo código.
+
+```yaml
+# Catalog/Product.holosmap.yml
+mapper: Catalog.ProductMap
+from: Product
+to: ProductDto
+mode: both        # create (predeterminado), update o both
+members:
+  - Id
+  - CategoryName: Category.Name   # Destino: ruta del origen
+```
+
+Solo se aceptan las claves `mapper`, `from`, `to`, `mode` y la lista `members`. No es YAML completo:
+el generador no usa dependencias y lee únicamente ese subconjunto. Cualquier otra clave falla la compilación.
+
 ```csharp
 var dto = ProductMap.Map(product);
 var batch = ProductMap.MapMany(productsArray);
