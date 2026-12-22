@@ -7,9 +7,34 @@ name: Publicar paquetes en nuget.org
 # y la variable de repositorio NUGET_USER con el nombre de usuario de nuget.org dueño de la política.
 on:
   push:
-    tags: ['v*', 'worker-v*', 'report-v*']
+    tags: ['v*', 'report-v*']
 
 jobs:
+  mapper:
+    if: startsWith(github.ref_name, 'v')
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            file: mapper.exe
+          - os: ubuntu-22.04
+            rid: linux-x64
+            file: mapper
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94.0
+      - shell: bash
+        run: |
+          rustc --edition=2021 -O src/Holos.Foundation.Mapping/build/mapper.rs -o ${{ matrix.file }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
   reports:
     if: startsWith(github.ref_name, 'report-v')
     runs-on: ubuntu-latest
@@ -47,35 +72,20 @@ jobs:
           mkdir -p obj/native
           cp target/release/holos_reports_postgresql obj/native/holos-sales-csv
           dotnet pack -c Release -p:Version="${GITHUB_REF_NAME#report-v}" -o ../../nupkg
+          unzip -p ../../nupkg/*.nupkg runtimes/linux-x64/native/holos-sales-csv > /tmp/report-check
+          cmp obj/native/holos-sales-csv /tmp/report-check
+          chmod +x /tmp/report-check
+          status=0
+          /tmp/report-check </dev/null 2> /tmp/report-error || status=$?
+          test "$status" = 1
+          grep -Fx 'Report generation failed.' /tmp/report-error
       - uses: NuGet/login@v1
         id: login
         with:
           user: ${{ vars.NUGET_USER }}
       - run: dotnet nuget push "nupkg/Holos.Reports.PostgreSql.*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
-  worker:
-    if: startsWith(github.ref_name, 'worker-v')
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-      - working-directory: src/Holos.Worker
-        run: |
-          mkdir -p obj
-          rustc --edition=2021 --test lib.rs -o obj/tests
-          obj/tests
-          rustc --edition=2021 --crate-type cdylib -O -C strip=symbols lib.rs -o obj/libholos_worker.so
-          dotnet pack -c Release -p:Version="${GITHUB_REF_NAME#worker-v}" -o ../../nupkg
-      - uses: NuGet/login@v1
-        id: login
-        with:
-          user: ${{ vars.NUGET_USER }}
-      - run: dotnet nuget push "nupkg/Holos.Foundation.Worker.*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
-  publish:
+  pack:
+    needs: mapper
     if: startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     services:
@@ -100,8 +110,16 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94.0
+      - uses: actions/download-artifact@v4
+        with:
+          path: src/Holos.Foundation.Mapping/obj/native
       - name: Versión desde la etiqueta
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - name: Compilar una vez con la versión que se publicará
         run: dotnet build -c Release -p:Version="$VERSION" --nologo
       - run: dotnet test -c Release --no-build --nologo
@@ -115,6 +133,42 @@ jobs:
           "$RUNNER_TEMP/mapper-tests"
           dotnet test test/Holos.Foundation.Mapping.Tests -c Release -p:Version="$VERSION" --nologo
       - run: dotnet pack -c Release --no-build -p:Version="$VERSION" -o nupkg --nologo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: nupkg/*.nupkg
+          if-no-files-found: error
+  consumer:
+    needs: pack
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: nupkg
+      - shell: bash
+        run: python test/check-mapping-package.py nupkg "${GITHUB_REF_NAME#v}"
+  publish:
+    needs: consumer
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: nupkg
       - name: Login en NuGet (Trusted Publishing)
         uses: NuGet/login@v1
         id: login

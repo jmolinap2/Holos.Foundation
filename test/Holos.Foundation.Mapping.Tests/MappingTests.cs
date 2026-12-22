@@ -19,6 +19,11 @@ public class CustomerDto
 
 public record Order(int Id, Customer Customer);
 
+public class Line { public string Sku { get; set; } = ""; public int Quantity { get; set; } }
+public class LineDto { public string Sku { get; set; } = ""; public int Quantity { get; set; } }
+public class Parent { public int Id { get; set; } public ICollection<Line>? Lines { get; set; } }
+public class ParentDto { public int Id { get; set; } public List<LineDto> Lines { get; set; } = []; }
+
 public class MappingTests
 {
     private readonly Customer customer = new() { Id = 7, Name = "Ana", Secret = "private" };
@@ -136,5 +141,16 @@ public class MappingTests
         var query = db.Items.Select(CustomerMap.Projection);
         Assert.DoesNotContain("Secret", query.ToQueryString());
         Assert.Equal("Ana", query.Single().Label);
+    }
+
+    [Fact]
+    public void Nested_collections_are_mapped_with_the_element_map()
+    {
+        var parent = new Parent { Id = 3, Lines = [new Line { Sku = "A", Quantity = 2 }, new Line { Sku = "B", Quantity = 5 }] };
+        var dto = ParentMap.Map(parent);
+        Assert.Equal([("A", 2), ("B", 5)], dto.Lines.Select(l => (l.Sku, l.Quantity)));
+        Assert.Empty(ParentMap.Map(new Parent { Id = 4, Lines = null }).Lines);
+        ParentMap.MapInto(parent, ref dto);
+        Assert.Equal(2, dto.Lines.Count);
     }
 }

@@ -11,14 +11,26 @@
       <_HolosToolDir>$(IntermediateOutputPath)HolosMapping/</_HolosToolDir>
       <_HolosTool>$(_HolosToolDir)mapper.exe</_HolosTool>
       <_HolosGenerator>$(MSBuildThisFileDirectory)mapper.rs</_HolosGenerator>
+      <_HolosArch>$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)</_HolosArch>
+      <_HolosNative Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(_HolosArch)' == 'X64'">$(MSBuildThisFileDirectory)../tools/win-x64/mapper.exe</_HolosNative>
+      <_HolosNative Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(_HolosArch)' == 'X64'">$(MSBuildThisFileDirectory)../tools/linux-x64/mapper</_HolosNative>
     </PropertyGroup>
   </Target>
-  <Target Name="BuildHolosMapper" DependsOnTargets="PrepareHolosMapper"
+  <!-- Only repository imports include the Rust source. -->
+  <Target Name="BuildHolosMapper" DependsOnTargets="PrepareHolosMapper" Condition="Exists('$(MSBuildThisFileDirectory)mapper.rs')"
           Inputs="$(_HolosGenerator);$(MSBuildThisFileFullPath)" Outputs="$(_HolosTool)">
     <MakeDir Directories="$(_HolosToolDir)" />
     <Exec Command="rustc --edition=2021 &quot;$(_HolosGenerator)&quot; -o &quot;$(_HolosTool)&quot;" />
   </Target>
-  <Target Name="GenerateHolosMappings" DependsOnTargets="BuildHolosMapper"
+  <Target Name="InstallHolosMapper" DependsOnTargets="PrepareHolosMapper"
+          Condition="!Exists('$(MSBuildThisFileDirectory)mapper.rs')">
+    <Error Condition="'$(_HolosNative)' == ''" Text="Holos.Mapping requiere MSBuild Windows o Linux x64. Arquitectura detectada $(_HolosArch)." />
+    <Error Condition="!Exists('$(_HolosNative)')" Text="Falta el generador de Holos.Mapping en $(_HolosNative)." />
+    <MakeDir Directories="$(_HolosToolDir)" />
+    <Copy SourceFiles="$(_HolosNative)" DestinationFiles="$(_HolosTool)" SkipUnchangedFiles="true" />
+    <Exec Condition="$([MSBuild]::IsOSPlatform('Linux'))" Command="chmod u+x &quot;$(_HolosTool)&quot;" />
+  </Target>
+  <Target Name="GenerateHolosMappings" DependsOnTargets="PrepareHolosMapper;BuildHolosMapper;InstallHolosMapper"
           Inputs="%(HolosMap.FullPath);$(_HolosTool)"
           Outputs="$(_HolosToolDir)%(HolosMap.RecursiveDir)%(HolosMap.Filename).g.cs">
     <MakeDir Directories="$(_HolosToolDir)%(HolosMap.RecursiveDir)" />

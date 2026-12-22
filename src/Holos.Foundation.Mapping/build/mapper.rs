@@ -33,14 +33,27 @@ fn generate(input: &str) -> Result<String, String> {
     let mut fields = std::collections::HashSet::new();
     let mut init = String::new();
     let mut update = String::new();
+    let mut nested = false;
     for (line, member) in lines {
         let (dest, src) = member.split_once('=').unwrap_or((member, member));
         let (dest, src) = (dest.trim(), src.trim());
-        if !identifier(dest) || !path(src) || !fields.insert(dest) {
+        // `Dest = Path => Namespace.Mapper` maps a collection with another map's `Map`.
+        let (src, element) = match src.split_once("=>") {
+            Some((src, element)) => (src.trim(), Some(element.trim())),
+            None => (src, None),
+        };
+        if !identifier(dest) || !path(src) || !fields.insert(dest) || element.is_some_and(|e| !path(e)) {
             return Err(format!("Line {line}: invalid or duplicate member: {member}"));
         }
-        init.push_str(&format!("        {dest} = source.{src},\n"));
-        update.push_str(&format!("        destination.{dest} = source.{src};\n"));
+        let value = match element {
+            Some(element) => {
+                nested = true;
+                format!("source.{src} is null ? new() : global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(source.{src}, item => {element}.Map(item)))")
+            }
+            None => format!("source.{src}"),
+        };
+        init.push_str(&format!("        {dest} = {value},\n"));
+        update.push_str(&format!("        destination.{dest} = {value};\n"));
     }
     if fields.is_empty() {
         return Err("At least one member is required".into());
@@ -86,6 +99,10 @@ public static partial class {class}
         return result;
     }}
 
+"#));
+        // Nested collections call other maps, which a query provider cannot translate.
+        if !nested {
+            code.push_str(&format!(r#"
     public static global::System.Linq.Expressions.Expression<global::System.Func<{source}, {target}>> Projection
         => ProjectionCache.Value;
 
@@ -97,6 +114,7 @@ public static partial class {class}
 {projection}        }};
     }}
 "#, projection = init.lines().map(|line| format!("    {line}\n")).collect::<String>()));
+        }
     }
     if modify {
         code.push_str(&format!(r#"
@@ -293,4 +311,20 @@ fn invalid_yaml_fails() {
                  "mapper: A.M\nfrom: A\nto: B", "mapper A.M"] {
         assert!(from_yaml(yaml).and_then(|t| generate(&t)).is_err(), "{yaml}");
     }
+}
+
+#[test]
+fn nested_collections_call_the_element_map() {
+    let code = generate("Example.Mapper A -> B\nId\nItems = Lines => Example.LineMap").unwrap();
+    assert!(code.contains("Items = source.Lines is null ? new() : global::System.Linq.Enumerable.ToList"));
+    assert!(code.contains("Example.LineMap.Map(item)"));
+    assert!(!code.contains("Projection"));
+    assert!(generate("Example.Mapper A -> B\nId").unwrap().contains("Projection"));
+    assert!(generate("Example.Mapper A -> B\nItems = Lines => Bad..Map").is_err());
+}
+
+#[test]
+fn nested_collections_work_in_yaml() {
+    let yaml = "mapper: Example.Mapper\nfrom: A\nto: B\nmembers:\n  - Items: Lines => Example.LineMap\n";
+    assert!(generate(&from_yaml(yaml).unwrap()).unwrap().contains("Example.LineMap.Map(item)"));
 }

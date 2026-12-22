@@ -1,0 +1,7 @@
+mapper: Holos.Tests.ParentMap
+from: Holos.Tests.Parent
+to: Holos.Tests.ParentDto
+mode: both
+members:
+  - Id
+  - Lines: Lines => Holos.Tests.LineMap   # lista anidada

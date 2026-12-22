@@ -1,24 +1,5 @@
 # Holos.Foundation
 
-## Holos.Worker
-
-El crate incluye un host periódico en Rust y consultas opcionales para el estado
-de la cola ABP en PostgreSQL. Estos componentes están en desarrollo. El Worker
-completo de Holos sigue en C# y todavía no usa este host.
-
-NuGet `Holos.Foundation.Worker` ofrece coordinación de señales en .NET 10+
-con Rust opcional en Linux x64. No ejecuta trabajos de negocio. La etiqueta
-`worker-v0.1.0-preview.1` publica solo este componente. [Mediciones](docs/worker/medicion.md).
-
-[ScanGate](src/Holos.Worker/ScanGate.cs) agrupa señales concurrentes dentro del
-proceso. Compilar con `cargo build --release --manifest-path src/Holos.Worker/Cargo.toml`
-y colocar la biblioteca nativa junto al ensamblado del adaptador. El consumidor
-que recibe true de Request ejecuta una pasada y llama Complete incluso al fallar.
-Mientras Complete devuelva true ejecuta otra pasada. Una instancia por cola.
-El motor queda fijo al construir la instancia y conserva una alternativa administrada
-si falta la biblioteca. El consumidor mantiene temporizador, persistencia y reintentos.
-Ver el [inventario de Holos](docs/worker/paridad-holos.md).
-
 El [plan general de rendimiento](docs/plan-rendimiento.md) reúne las decisiones,
 dependencias, criterios de aceptación y pruebas pendientes de Foundation y HolosCoreOps.
 
@@ -182,9 +163,10 @@ El interceptor transforma las excepciones que implementan `ILocalizableException
 ## Mapeos para .NET 10
 
 Instalar `Holos.Mapping` como referencia NuGet directa en el proyecto que declara
-los mapas. Se necesita `rustc` estable con enlazador en el PATH del equipo de compilación
-y de CI. El paquete compila su generador en `obj` y vuelve a generar el C# al cambiar
-cada definición. La aplicación desplegada no necesita Rust. El generador no depende de ABP.
+los mapas. Desde 0.10.0 incluye el generador para MSBuild Windows y Linux x64.
+Solo el desarrollo del generador desde el repositorio requiere Rust y enlazador.
+El paquete copia el ejecutable en `obj` y regenera el C# al cambiar cada definición.
+Ver [distribución y compatibilidad](docs/madurez-distribucion.md).
 
 Crear un archivo `Product.holosmap` por par de tipos. La primera línea indica el nombre
 completo del mapper, los tipos y la operación. Las demás seleccionan los miembros permitidos.
@@ -196,6 +178,28 @@ Id
 Name
 CategoryName = Category.Name
 ```
+
+También se admite un formato YAML, que VS Code reconoce sin configuración y resalta con colores.
+Usar la extensión `.holosmap.yml` (o `.holosmap.yaml`); es el mismo mapa y genera el mismo código.
+
+```yaml
+# Catalog/Product.holosmap.yml
+mapper: Catalog.ProductMap
+from: Product
+to: ProductDto
+mode: both        # create (predeterminado), update o both
+members:
+  - Id
+  - CategoryName: Category.Name   # Destino: ruta del origen
+```
+
+Solo se aceptan las claves `mapper`, `from`, `to`, `mode` y la lista `members`. No es YAML completo:
+el generador no usa dependencias y lee únicamente ese subconjunto. Cualquier otra clave falla la compilación.
+
+Para copiar una lista anidada con el mapa de sus elementos, usar `Destino: Origen => Namespace.OtroMapa`
+(en el formato de líneas, `Destino = Origen => Namespace.OtroMapa`). Se llama a `OtroMapa.Map` por cada elemento,
+una lista de origen nula da una lista vacía y el destino debe aceptar `List<T>`. Un mapa con listas anidadas
+no genera `Projection`, porque una consulta SQL no puede traducir la llamada al otro mapa.
 
 ```csharp
 var dto = ProductMap.Map(product);

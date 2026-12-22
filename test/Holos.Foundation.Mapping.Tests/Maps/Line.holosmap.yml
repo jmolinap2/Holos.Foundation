@@ -1,0 +1,6 @@
+mapper: Holos.Tests.LineMap
+from: Holos.Tests.Line
+to: Holos.Tests.LineDto
+members:
+  - Sku
+  - Quantity
