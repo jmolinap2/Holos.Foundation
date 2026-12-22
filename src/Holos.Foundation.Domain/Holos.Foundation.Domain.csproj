@@ -10,7 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../Holos.Foundation.Data/Holos.Foundation.Data.csproj" />
     <PackageReference Include="Abp" Version="10.2.0" />
   </ItemGroup>
 

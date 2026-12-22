@@ -46,7 +46,7 @@ Todavía no está publicada ni integrada en HolosCoreOps.
 | `Holos.EntityFrameworkCore` | `CompanyScope`, `ICompanyFilterContext`, registro del filtro | Aplicar el ámbito a consultas, inserciones y modificaciones. |
 | `Holos.EntityFrameworkCore` | `ToPagedResultAsync`, `ToPagedProjectionAsync` | Paginar consultas ordenadas; mapear en memoria o proyectar columnas en SQL. |
 | `Holos.Architecture` | `CompanyFilterGuard`, `LiteralMessageGuard`, `LocalizationDictionaryGuard` | Guardas de pruebas para configuración y localización. |
-| Domain / EntityFrameworkCore | `VersionedSeedRunner`, `IVersionedSeedStore`, `RelationalVersionedSeedStore` | Ejecutar versiones de datos con un adaptador explícito de historial y transacciones. |
+| Data / EFCore | `VersionedSeedRunner`, `IVersionedSeedStore`, `RelationalVersionedSeedStore` | Ejecutar versiones de datos con un adaptador explícito de historial y transacciones. |
 
 Los paquetes de integración con ABP requieren que la aplicación registre autorización,
 contexto y localización. Los tres paquetes de datos funcionan sin ABP.
@@ -55,9 +55,8 @@ contexto y localización. Los tres paquetes de datos funcionan sin ABP.
 
 `Data.EFCore` incluye `Data` y permite elegir el proveedor relacional. Se prueba con SQLite
 y PostgreSQL. El adaptador de historial debe implementar el bloqueo y aislamiento de cada
-ámbito según el motor. Las aplicaciones existentes pueden mantener los espacios de nombres
-de `Domain.Seeding`, `EntityFrameworkCore.Seeding` y `PostgreSql`. Al migrar, cambiar juntos
-los tipos de seed y su almacén para usar los nuevos contratos.
+ámbito según el motor. Los contratos de seeds están en `Holos.Foundation.Data.Seeding` y
+su almacén relacional en `Holos.Foundation.Data.EFCore.Seeding`.
 
 Para medir una operación, crear una instancia del interceptor por ejecución y añadirla
 al configurar un contexto dedicado. Evitar compartirla entre inquilinos o contextos agrupados.

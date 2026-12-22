@@ -1,6 +1,6 @@
 using System.Data;
-using Holos.Foundation.Domain.Seeding;
-using Holos.Foundation.EntityFrameworkCore.Seeding;
+using Holos.Foundation.Data.Seeding;
+using Holos.Foundation.Data.EFCore.Seeding;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 

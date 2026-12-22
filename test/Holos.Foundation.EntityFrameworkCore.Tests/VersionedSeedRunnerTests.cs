@@ -1,4 +1,4 @@
-using Holos.Foundation.Domain.Seeding;
+using Holos.Foundation.Data.Seeding;
 
 namespace Holos.Foundation.EntityFrameworkCore.Tests;
 
