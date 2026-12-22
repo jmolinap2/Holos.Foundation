@@ -15,7 +15,7 @@ vida de los trabajos.
 - El ejecutable se conecta **sin TLS** (`NoTls`). Solo sirve para bases locales de prueba o
   redes de confianza; HolosCoreOps lo usa únicamente con `SslMode=Disable`.
 - Recibe las credenciales por stdin, con un máximo de 64 KB, y no las escribe en logs.
-- Las mediciones (`benchmarks/worker-resources/medicion-ventas-2026-12-21.md`) no muestran
+- Una medición local (el archivo se eliminó junto con el Worker de Foundation) no muestra
   mejora de tiempo frente a C# (≈17,2 ms contra ≈17,4 ms). La memoria del proceso aislado es
   menor, pero el Worker sigue ejecutándose, así que no hay ahorro neto demostrado.
 - No hay comparación contra EF con datos reales ni validación del flujo completo del Worker.
