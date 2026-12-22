@@ -57,7 +57,10 @@ impl ManagedJobBridge {
             .stdin(Stdio::piped()).stdout(Stdio::inherit()).stderr(Stdio::inherit())
             .kill_on_drop(true).spawn() {
                 Ok(child) => child,
-                Err(_) => return ExecutionResult::Deferred,
+                Err(_) => {
+                    eprintln!("worker_managed_start_failed");
+                    return ExecutionResult::Deferred;
+                },
             };
         let Some(mut stdin) = child.stdin.take() else { return ExecutionResult::Deferred; };
         let result = tokio::time::timeout(self.timeout, async {
@@ -70,7 +73,10 @@ impl ManagedJobBridge {
             Ok(Ok(status)) => match status.code() {
                 Some(0) => ExecutionResult::Succeeded,
                 Some(11) => ExecutionResult::PermanentFailure,
-                Some(12) => ExecutionResult::Deferred,
+                Some(12) => {
+                    eprintln!("worker_managed_initialization_failed");
+                    ExecutionResult::Deferred
+                },
                 _ => ExecutionResult::RetryableFailure,
             },
             Ok(Err(_)) => ExecutionResult::RetryableFailure,
