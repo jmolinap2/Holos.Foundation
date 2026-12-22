@@ -42,7 +42,14 @@ with tempfile.TemporaryDirectory(prefix="mapping consumer ") as folder:
     """)
     source = root / "Test.holosmap.yml"
     source.write_text("mapper: Demo.MapTest\nfrom: Demo.Item\nto: Demo.Item\nmembers:\n  - Id\n")
-    dotnet("restore", "--source", str(feed), "--source", "https://api.nuget.org/v3/index.json")
+    from xml.sax.saxutils import quoteattr
+    (root / "NuGet.Config").write_text(
+        "<configuration><packageSources><clear/>"
+        f"<add key=\"local\" value={quoteattr(str(feed))}/>"
+        "<add key=\"nuget\" value=\"https://api.nuget.org/v3/index.json\"/>"
+        "</packageSources></configuration>"
+    )
+    dotnet("restore", "--configfile", str(root / "NuGet.Config"))
     dotnet("run", "--no-restore")
     output = next((root / "obj").rglob("Test.holosmap.g.cs"))
     before = output.stat().st_mtime_ns
