@@ -2,8 +2,8 @@
 
 Estado: **preliminar, no recomendado para producción.** Se compila a un ejecutable nativo
 (`holos-sales-csv`, Linux x64) y a una biblioteca Rust. El paquete NuGet
-`Holos.Reports.PostgreSql` solo se publica al crear una etiqueta `report-v*`; no existe
-ninguna publicación y no hay una decisión de publicarla.
+`Holos.Reports.PostgreSql 0.1.0-preview.1` está publicado mediante la etiqueta
+`report-v0.1.0-preview.1`.
 
 Implementa únicamente la lectura y el CSV del resumen de facturas de venta.
 El llamador aporta una conexión PostgreSQL y las compañías ya autorizadas, y es responsable
