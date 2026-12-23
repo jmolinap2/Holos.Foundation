@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Holos.Foundation.Data.EFCore.Diagnostics;
 using Holos.Foundation.Data.PostgreSql;
+using Column = Holos.Foundation.Data.PostgreSql.PostgresBulk.Column;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
@@ -52,6 +53,70 @@ public class SeedTests(ITestOutputHelper output)
     }
 
     private static readonly string[] Keys = ["TenantId", "CompanyId", "Code"];
+
+    [Fact]
+    public async Task Arrays_require_transaction_complete_keys_and_equal_lengths()
+    {
+        await using var db = new SeedDb();
+        await db.InitializeAsync();
+        Column[] keys = [Column.Constant("TenantId", NpgsqlDbType.Integer, 1),
+            Column.Constant("CompanyId", NpgsqlDbType.Bigint, 2L),
+            Column.Values("Code", NpgsqlDbType.Integer, new[] { 1, 2 })];
+        Task<int> Write(Column[] scope, params decimal[] amounts) =>
+            PostgresBulk.UpsertArraysAsync(db, "pg_temp", "Catalog", scope,
+                [Column.Values("Amount", NpgsqlDbType.Numeric, amounts)]);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Write(keys, 1, 2));
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await Assert.ThrowsAsync<ArgumentException>(() => Write(keys[1..], 1, 2));
+        await Assert.ThrowsAsync<ArgumentException>(() => Write(keys, 1));
+        Assert.Equal(2, await Write(keys, 1, 2));
+        Assert.Equal(2, await Write(keys, 3, 4));
+        Assert.Equal([new Entry(1, 2, 1, 3), new Entry(1, 2, 2, 4)],
+            await db.Set<Entry>().AsNoTracking().OrderBy(x => x.Code).ToArrayAsync());
+        await tx.RollbackAsync();
+        Assert.False(await db.Set<Entry>().AnyAsync());
+    }
+
+    [Fact]
+    public async Task Array_upsert_waits_for_a_concurrent_insert_then_updates()
+    {
+        await using var first = new SeedDb();
+        await using var second = new SeedDb();
+        var table = $"race_{Guid.NewGuid():N}";
+        await first.Database.OpenConnectionAsync();
+        await using var command = first.Database.GetDbConnection().CreateCommand();
+        // Identificador generado exclusivamente por la prueba. Las dos sesiones necesitan la misma tabla.
+        command.CommandText = $"CREATE TABLE public.{table} (id int PRIMARY KEY, amount int)";
+        await command.ExecuteNonQueryAsync();
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var ct = timeout.Token;
+            Task<int> Write(SeedDb db, int amount) => PostgresBulk.UpsertArraysAsync(db, "public", table,
+                [Column.Values("id", NpgsqlDbType.Integer, new[] { 1 })],
+                [Column.Constant("amount", NpgsqlDbType.Integer, amount)], ct);
+            await using var a = await first.Database.BeginTransactionAsync(ct);
+            await using var b = await second.Database.BeginTransactionAsync(ct);
+            Assert.Equal(1, await Write(first, 10));
+            int pid = ((NpgsqlConnection)second.Database.GetDbConnection()).ProcessID;
+            var pending = Write(second, 20);
+            // Esperar al bloqueo real, sin depender de la velocidad de la máquina.
+            while (!pending.IsCompleted && !await first.Database.SqlQuery<bool>(
+                $"SELECT pg_backend_pid() = ANY(pg_blocking_pids({pid})) AS \"Value\"").SingleAsync(ct))
+                await Task.Delay(10, ct);
+            Assert.False(pending.IsCompleted);
+            await a.CommitAsync(ct);
+            Assert.Equal(1, await pending);
+            await b.CommitAsync(ct);
+            command.CommandText = $"SELECT amount FROM public.{table}";
+            Assert.Equal(20, await command.ExecuteScalarAsync(ct));
+        }
+        finally
+        {
+            command.CommandText = $"DROP TABLE public.{table}";
+            await command.ExecuteNonQueryAsync();
+        }
+    }
 
     [Fact]
     public async Task Synchronization_skips_unchanged_and_missing_rows_and_deletes_only_explicit_keys()

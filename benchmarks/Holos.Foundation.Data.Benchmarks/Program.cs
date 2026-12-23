@@ -2,6 +2,7 @@ using System.Text.Json;
 using Holos.Foundation.Data.Diagnostics;
 using Holos.Foundation.Data.Seeding;
 using Holos.Foundation.Data.PostgreSql;
+using Column = Holos.Foundation.Data.PostgreSql.PostgresBulk.Column;
 using Npgsql;
 using NpgsqlTypes;
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +90,12 @@ async Task MeasurePostgres(string connection)
             ? PostgresBulk.UpsertAsync(db, "pg_temp", "catalog", ["Tenant", "Code"], ["Amount"], target, Write)
             : PostgresBulk.UpdateAsync(db, "pg_temp", "catalog", ["Tenant", "Code"], ["Amount"], target, Write),
             Validate, 11, db);
+        if (insert)
+            await Measure("Upsert UNNEST", () => PostgresBulk.UpsertArraysAsync(db, "pg_temp", "catalog",
+                [Column.Constant("Tenant", NpgsqlDbType.Integer, 1),
+                 Column.Values("Code", NpgsqlDbType.Integer, target.Select(x => x.Code).ToArray())],
+                [Column.Values("Amount", NpgsqlDbType.Numeric, target.Select(x => x.Amount).ToArray())]),
+                Validate, 11, db);
     }
 
 }

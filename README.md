@@ -18,6 +18,7 @@ Todavía no está publicada ni integrada en HolosCoreOps.
 | `Holos.EFCore` | `RelationalVersionedSeedStore`, `QueryPerformanceGuard` | Ejecutar seeds transaccionales y medir comandos de EF Core relacional. |
 | `Holos.PostgreSql` | `PostgresCopy.ImportAsync`, `PostgresBulk.UpdateAsync`, `PostgresBulk.UpsertAsync` | Insertar, actualizar o combinar filas por clave primaria con Npgsql. |
 | `Holos.PostgreSql` | `PostgresBulk.SynchronizeAsync`, `PostgresBulk.DeleteAsync` | Escribir diferencias o eliminar claves explícitas. |
+| `Holos.PostgreSql` | `PostgresBulk.InsertArraysAsync`, `PostgresBulk.UpsertArraysAsync` | Insertar o combinar lotes en memoria con UNNEST y valores compartidos. |
 | `Holos.PostgreSql` | `SchemaBootstrapper` experimental | Preparar migraciones reutilizables para bases nuevas y aisladas. |
 | `Holos.Mapping` | Generador Rust de mapeos C# | Crear DTO, actualizar objetos y proyectar consultas sin reflexión por elemento. |
 | `Holos.Domain` | `IMustHaveCompany`, `IMayHaveCompany`, `IRequestsCompany`, `IHasCode`, `ILocalizableException`, `LocalizableDomainException` | Contratos de ámbito, códigos y errores de negocio sin dependencia de idiomas. |
@@ -323,6 +324,27 @@ No incluye migraciones, confirmación ni el alta completa de un inquilino. Las p
 concurrentes usan tablas temporales independientes y no certifican los filtros de ABP.
 
 ### Actualizaciones y upsert en PostgreSQL
+
+Para lotes acotados en memoria, `UpsertArraysAsync` valida la clave primaria completa y
+usa `INSERT ... SELECT unnest(...) ON CONFLICT DO UPDATE` dentro de la transacción de EF.
+Cada clave debe aparecer una sola vez en el lote. Los arrays deben tener la misma longitud.
+Las constantes se envían una sola vez. Para flujos grandes, COPY permite consumir filas
+sin materializar todas las columnas. Ambas rutas omiten filtros, auditoría y eventos de EF.
+
+```csharp
+// using Column = Holos.Foundation.Data.PostgreSql.PostgresBulk.Column;
+await using var tx = await db.Database.BeginTransactionAsync(ct);
+await PostgresBulk.UpsertArraysAsync(db, "public", "Catalog",
+    [Column.Constant("TenantId", NpgsqlDbType.Integer, tenantId),
+     Column.Constant("CompanyId", NpgsqlDbType.Bigint, companyId),
+     Column.Values("Code", NpgsqlDbType.Integer, codes)],
+    [Column.Values("Amount", NpgsqlDbType.Numeric, amounts)], ct);
+await tx.CommitAsync(ct);
+```
+
+`InsertArraysAsync` recibe una sola lista de columnas y permite omitir la clave generada.
+Propaga los conflictos de unicidad. Usar un esquema explícito, o `null` solo con un
+`search_path` de confianza. Para COPY con tabla temporal se usa el delegado siguiente.
 
 Usar un contexto dedicado y filas ya autorizadas. La transacción explícita pertenece al
 llamador. El delegado escribe primero las claves y luego los valores, en el orden indicado.

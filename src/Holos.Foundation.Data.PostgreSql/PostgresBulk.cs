@@ -9,7 +9,7 @@ namespace Holos.Foundation.Data.PostgreSql;
 /// Escritura directa por clave primaria completa. Requiere una transacción explícita de EF.
 /// El llamador autoriza y valida cada fila. No se aplican filtros ni auditoría de EF.
 /// </summary>
-public static class PostgresBulk
+public static partial class PostgresBulk
 {
     private enum Operation { Update, Upsert, Synchronize, Delete }
 
@@ -63,26 +63,14 @@ public static class PostgresBulk
             || transaction.Connection is not { } connection)
             throw new InvalidOperationException("Begin an Npgsql transaction on the DbContext first.");
 
-        // Resolve the actual primary key, including all scope columns, before consuming any rows.
-        await using var command = new NpgsqlCommand("""
-            -- Read the database constraint, not EF metadata: the physical key may include scope columns.
-            SELECT ARRAY(
-                SELECT a.attname::text
-                FROM pg_catalog.pg_constraint c
-                JOIN pg_catalog.pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
-                WHERE c.conrelid = $1::regclass AND c.contype = 'p')
-            """, connection, transaction);
-        command.Parameters.AddWithValue(target);
-        var primaryKey = (string[])(await command.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
-        if (primaryKey.Length != keyCount || !new HashSet<string>(primaryKey, StringComparer.Ordinal).SetEquals(columns.Take(keyCount)))
-            throw new ArgumentException("Keys must match the complete primary key.", nameof(keys));
+        await using var command = new NpgsqlCommand("", connection, transaction);
+        await ValidateKeysAsync(command, target, columns[..keyCount], ct).ConfigureAwait(false);
 
         var stage = $"bulk_{Guid.NewGuid():N}";
         var source = $"pg_temp.{stage}";
         var fields = string.Join(", ", names);
         var keyNames = names.Take(keyCount);
         var keyList = string.Join(", ", keyNames);
-        command.Parameters.Clear();
         command.CommandText = $"""
             -- Stage only the requested columns; a temporary primary key rejects duplicate source keys early.
             CREATE TEMP TABLE {stage} ON COMMIT DROP AS SELECT {fields} FROM {target} WITH NO DATA;
