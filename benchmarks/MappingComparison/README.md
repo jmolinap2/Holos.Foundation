@@ -1,5 +1,47 @@
 # Comparación de generadores para Holos.Mapping
 
+## Compilación de ocho módulos de HolosCoreOps
+
+El 23 de diciembre de 2026 se compilaron los ocho proyectos de aplicación que
+referencian Holos.Mapping en Windows x64 con .NET 11 y configuración Release.
+Se usó MSBuild en serie con `BuildProjectReferences=false` y dependencias ya
+compiladas. Antes de cada ronda se apartó únicamente la carpeta
+`obj/Release/net11.0/HolosMapping` de cada módulo, obligando a regenerar los
+77 mapas. Se verificó el recuento de salidas y el resumen de rendimiento de MSBuild.
+
+| Paquete | Tiempo de las tres compilaciones (s) | Mediana total | Mediana de GenerateHolosMappings |
+| --- | --- | ---: | ---: |
+| 0.10.2 | 30,118 / 16,008 / 16,520 | 16,520 s | 14,107 s |
+| 0.10.3-local.20261223.1 | 5,300 / 3,982 / 3,979 | 3,982 s | 1,731 s |
+
+Las tres ejecuciones de la versión publicada precedieron a las tres de la local.
+El primer tiempo de cada grupo fue mayor. La mediana de CoreCompile se mantuvo
+cerca de un segundo. El ahorro medido corresponde a regenerar todos los mapas
+en esos proyectos. No representa una compilación de toda la solución, un cambio
+de un solo archivo ni el tiempo de respuesta de las API.
+
+## Generación por proyecto
+
+Desde la raíz, ejecutar `py benchmarks/MappingComparison/batch.py` con Python 3,
+Rust y el enlazador disponibles. Por defecto lee los mapas YAML de la carpeta
+`aspnet-core/src/Modules` del repositorio vecino HolosCoreOps. Se puede pasar
+otra carpeta de módulos como primer argumento.
+
+El 22 de diciembre de 2026, en Windows x64 con Rust 1.100.1 GNU y optimización
+`-O`, los 77 mapas de 8 proyectos produjeron C# idéntico byte por byte.
+
+| Ejecución | Procesos | Mediana | Mínimo | Máximo |
+| --- | ---: | ---: | ---: | ---: |
+| Por mapa | 77 | 3613 ms | 3511 ms | 3821 ms |
+| Por proyecto | 8 | 435 ms | 385 ms | 455 ms |
+
+El script alterna el orden durante seis rondas tras una de calentamiento.
+Elimina las salidas antes de cada medición e incluye la escritura del manifiesto
+en la variante por lotes. Mide el generador en serie y excluye la compilación de
+Rust, MSBuild, la compilación C# y la ejecución del ERP.
+
+## Comparación con Roslyn y Mapperly
+
 Desde la raíz en PowerShell 7.4 o posterior sobre Windows con .NET 10 SDK, NuGet,
 rustc y enlazador disponibles, ejecutar `./benchmarks/MappingComparison/Compare.ps1`.
 Cada ronda rota el orden. Los artefactos quedan en `obj/run-*` para inspección.

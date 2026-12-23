@@ -1,0 +1,3 @@
+Bench.DepositMap Deposit -> DepositDto
+Id
+Items = Items => DepositItemMap

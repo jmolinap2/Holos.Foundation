@@ -21,7 +21,7 @@ public record Order(int Id, Customer Customer);
 
 public class Line { public string Sku { get; set; } = ""; public int Quantity { get; set; } }
 public class LineDto { public string Sku { get; set; } = ""; public int Quantity { get; set; } }
-public class Parent { public int Id { get; set; } public ICollection<Line>? Lines { get; set; } }
+public class Parent { public int Id { get; set; } public IEnumerable<Line>? Lines { get; set; } }
 public class ParentDto { public int Id { get; set; } public List<LineDto> Lines { get; set; } = []; }
 
 public class MappingTests
@@ -141,6 +141,30 @@ public class MappingTests
         var query = db.Items.Select(CustomerMap.Projection);
         Assert.DoesNotContain("Secret", query.ToQueryString());
         Assert.Equal("Ana", query.Single().Label);
+    }
+
+    [Fact]
+    public void Nested_mapping_enumerates_once_and_replaces_the_previous_list()
+    {
+        var passes = 0;
+        IEnumerable<Line> Stream()
+        {
+            passes++;
+            yield return new Line { Sku = "A" };
+            yield return new Line { Sku = "B" };
+        }
+
+        var parent = new Parent { Lines = Stream() };
+        var dto = ParentMap.Map(parent);
+        Assert.Equal(1, passes);
+        var original = dto.Lines;
+        parent.Lines = new List<Line> { new() { Sku = "C" } };
+        ParentMap.MapInto(parent, ref dto);
+        Assert.Equal(["A", "B"], original.Select(x => x.Sku));
+        Assert.Equal("C", Assert.Single(dto.Lines).Sku);
+        parent.Lines = null;
+        ParentMap.MapInto(parent, ref dto);
+        Assert.Empty(dto.Lines);
     }
 
     [Fact]

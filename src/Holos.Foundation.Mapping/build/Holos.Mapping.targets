@@ -30,17 +30,19 @@
     <Copy SourceFiles="$(_HolosNative)" DestinationFiles="$(_HolosTool)" SkipUnchangedFiles="true" />
     <Exec Condition="$([MSBuild]::IsOSPlatform('Linux'))" Command="chmod u+x &quot;$(_HolosTool)&quot;" />
   </Target>
+  <!-- The one-to-one transform lets MSBuild pass only stale maps to the batch. -->
   <Target Name="GenerateHolosMappings" DependsOnTargets="PrepareHolosMapper;BuildHolosMapper;InstallHolosMapper"
-          Inputs="%(HolosMap.FullPath);$(_HolosTool)"
-          Outputs="$(_HolosToolDir)%(HolosMap.RecursiveDir)%(HolosMap.Filename).g.cs">
-    <MakeDir Directories="$(_HolosToolDir)%(HolosMap.RecursiveDir)" />
-    <Exec Command="&quot;$(_HolosTool)&quot; &quot;%(HolosMap.FullPath)&quot; &quot;$(_HolosToolDir)%(HolosMap.RecursiveDir)%(HolosMap.Filename).g.cs&quot;" />
+          Inputs="@(HolosMap);$(_HolosTool)"
+          Outputs="@(HolosMap->'$(_HolosToolDir)%(RecursiveDir)%(Filename).g.cs')">
+    <WriteLinesToFile File="$(_HolosToolDir)maps.rsp" Overwrite="true"
+                      Lines="@(HolosMap->'%(FullPath)|$(_HolosToolDir)%(RecursiveDir)%(Filename).g.cs')" />
+    <Exec Command="&quot;$(_HolosTool)&quot; --batch &quot;$(_HolosToolDir)maps.rsp&quot;" />
   </Target>
   <Target Name="IncludeHolosMappings" BeforeTargets="CoreCompile" Condition="'@(HolosMap)' != ''"
           DependsOnTargets="GenerateHolosMappings">
     <ItemGroup>
       <Compile Include="@(HolosMap->'$(_HolosToolDir)%(RecursiveDir)%(Filename).g.cs')" />
-      <FileWrites Include="$(_HolosTool);@(HolosMap->'$(_HolosToolDir)%(RecursiveDir)%(Filename).g.cs')" />
+      <FileWrites Include="$(_HolosTool);$(_HolosToolDir)maps.rsp;@(HolosMap->'$(_HolosToolDir)%(RecursiveDir)%(Filename).g.cs')" />
     </ItemGroup>
   </Target>
 </Project>

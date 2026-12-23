@@ -1,7 +1,5 @@
-using AutoMapper;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
-using Microsoft.Extensions.Logging.Abstractions;
 using Riok.Mapperly.Abstractions;
 #if HOLOS_REGISTRY
 using HolosCoreOps.ObjectMapping;
@@ -43,21 +41,39 @@ public class MappingBenchmarks
     private readonly Product[] items = Enumerable.Range(0, 1000)
         .Select(i => new Product { Id = i, Name = $"Product {i}", Price = i * 1.21m, Active = i % 2 == 0 }).ToArray();
     private readonly ProductDto[] buffer = Enumerable.Range(0, 1000).Select(_ => new ProductDto()).ToArray();
-    private readonly IMapper mapper = new MapperConfiguration(c => c.CreateMap<Product, ProductDto>(),
-        NullLoggerFactory.Instance).CreateMapper();
 
     [Benchmark] public ProductDto[] HolosNew() => ProductMap.MapMany(items);
     [Benchmark] public ProductDto[] MapperlyNew() => Generated.Map(items);
-    [Benchmark] public ProductDto[] AutoMapperNew() => mapper.Map<ProductDto[]>(items);
 
     [Benchmark] public void HolosReuse() => ProductMap.MapManyInto(items, buffer);
     [Benchmark] public void MapperlyReuse()
     {
         for (int i = 0; i < items.Length; i++) Generated.MapInto(items[i], buffer[i]);
     }
-    [Benchmark] public void AutoMapperReuse()
+}
+
+public static partial class ProductMap
+{
+    // Reference implementation before caching the reusable span.
+    internal static void PreviousFilter(List<Product> sources, List<ProductDto> destinations,
+        Func<Product, bool> predicate)
     {
-        for (int i = 0; i < items.Length; i++) mapper.Map(items[i], buffer[i]);
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(destinations);
+        ArgumentNullException.ThrowIfNull(predicate);
+        if (ReferenceEquals(sources, destinations)) throw new ArgumentException(nameof(destinations));
+        int written = 0;
+        foreach (var item in sources)
+        {
+            if (!predicate(item)) continue;
+            if (written < destinations.Count)
+                MapSlot(item, ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(destinations)[written]);
+            else
+                destinations.Add(item is null ? null! : Map(item));
+            written++;
+        }
+        if (written < destinations.Count)
+            destinations.RemoveRange(written, destinations.Count - written);
     }
 }
 
@@ -73,6 +89,9 @@ public class FilterBenchmarks
 
     [Benchmark]
     public void SinglePass() => ProductMap.MapWhereInto(items, buffer, static p => p.Active);
+
+    [Benchmark]
+    public void Previous() => ProductMap.PreviousFilter(items, buffer, static p => p.Active);
 }
 
 [MemoryDiagnoser, ShortRunJob]

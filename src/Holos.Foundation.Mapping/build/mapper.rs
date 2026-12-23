@@ -1,4 +1,4 @@
-use std::{env, fs, process::ExitCode};
+use std::{env, fs, path::Path, process::ExitCode};
 
 fn identifier(name: &str) -> bool {
     let mut chars = name.chars();
@@ -48,7 +48,7 @@ fn generate(input: &str) -> Result<String, String> {
         let value = match element {
             Some(element) => {
                 nested = true;
-                format!("source.{src} is null ? new() : global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(source.{src}, item => {element}.Map(item)))")
+                format!("MapNested(source.{src}, static item => {element}.Map(item))")
             }
             None => format!("source.{src}"),
         };
@@ -69,6 +69,23 @@ namespace {ns};
 public static partial class {class}
 {{
 "#);
+    if nested {
+        code.push_str(r#"
+    private static global::System.Collections.Generic.List<TOut> MapNested<TIn, TOut>(
+        global::System.Collections.Generic.IEnumerable<TIn>? items,
+        global::System.Converter<TIn, TOut> convert)
+    {
+        if (items is null) return new();
+        if (items is global::System.Collections.Generic.List<TIn> list)
+            return list.ConvertAll(convert);
+
+        global::System.Linq.Enumerable.TryGetNonEnumeratedCount(items, out int count);
+        var result = new global::System.Collections.Generic.List<TOut>(count);
+        foreach (var item in items) result.Add(convert(item));
+        return result;
+    }
+"#);
+    }
     if create {
         code.push_str(&format!(r#"
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -153,11 +170,13 @@ public static partial class {class}
         if (global::System.Object.ReferenceEquals(sources, destinations))
             throw new global::System.ArgumentException("Use independent lists", nameof(destinations));
         int written = 0;
+        // Once Add can resize the list, written has passed every reusable slot.
+        var reusable = global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(destinations);
         foreach (var item in sources)
         {{
             if (!predicate(item)) continue;
-            if (written < destinations.Count)
-                MapSlot(item, ref global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(destinations)[written]);
+            if (written < reusable.Length)
+                MapSlot(item, ref reusable[written]);
             else
                 destinations.Add((object?)item is null ? default! : Map(item));
             written++;
@@ -260,25 +279,70 @@ fn from_yaml(input: &str) -> Result<String, String> {
     Ok(format!("{mapper} {source} -> {target} {mode}\n{}", members.join("\n")))
 }
 
-fn main() -> ExitCode {
-    let args: Vec<_> = env::args_os().collect();
-    let [_, input, output] = args.as_slice() else {
-        eprintln!("Usage: mapper input.holosmap[.yml] output.g.cs");
-        return ExitCode::FAILURE;
+fn map_file(input: &Path, output: &Path) -> Result<(), String> {
+    let text = fs::read_to_string(input).map_err(|e| e.to_string())?;
+    let code = match input.extension().and_then(|ext| ext.to_str()) {
+        Some("yml" | "yaml") => generate(&from_yaml(&text)?)?,
+        _ => generate(&text)?,
     };
-    match fs::read_to_string(input).map_err(|e| e.to_string())
-        .and_then(|text| {
-            let path = input.to_string_lossy();
-            if path.ends_with(".yml") || path.ends_with(".yaml") { from_yaml(&text).and_then(|t| generate(&t)) }
-            else { generate(&text) }
-        })
-        .and_then(|code| fs::write(output, code).map_err(|e| e.to_string())) {
-        Ok(()) => ExitCode::SUCCESS,
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    fs::write(output, code).map_err(|e| format!("{}: {e}", output.display()))
+}
+
+fn run(input: &Path, output: &Path) -> bool {
+    if let Err(error) = map_file(input, output) {
+        eprintln!("{}: error HOLOS001: {error}", input.display());
+        return false;
+    }
+    true
+}
+
+fn modified(path: &Path) -> Option<std::time::SystemTime> {
+    fs::metadata(path).ok()?.modified().ok()
+}
+
+fn batch(manifest: &Path) -> bool {
+    let contents = match fs::read_to_string(manifest) {
+        Ok(text) => text,
         Err(error) => {
-            eprintln!("{}: error HOLOS001: {error}", input.to_string_lossy());
-            ExitCode::FAILURE
+            eprintln!("{}: error HOLOS001: {error}", manifest.display());
+            return false;
+        }
+    };
+    let tool_time = env::current_exe().ok().and_then(|path| modified(&path));
+    let mut ok = true;
+    for (index, line) in contents.trim_start_matches('\u{feff}').lines().enumerate() {
+        match line.split_once('|') {
+            Some((input, output)) if !input.is_empty() && !output.is_empty() => {
+                let (input, output) = (Path::new(input), Path::new(output));
+                // A missing output can make MSBuild send the entire project.
+                if let (Some(dest), Some(src), Some(tool)) = (modified(output), modified(input), tool_time) {
+                    if dest >= src && dest >= tool { continue; }
+                }
+                ok &= run(input, output);
+            }
+            _ => {
+                eprintln!("{}({}): error HOLOS001: invalid batch entry", manifest.display(), index + 1);
+                ok = false;
+            }
         }
     }
+    ok
+}
+
+fn main() -> ExitCode {
+    let args: Vec<_> = env::args_os().collect();
+    let ok = match args.as_slice() {
+        [_, flag, manifest] if flag == "--batch" => batch(Path::new(manifest)),
+        [_, input, output] => run(Path::new(input), Path::new(output)),
+        _ => {
+            eprintln!("Usage: mapper input.holosmap[.yml] output.g.cs | mapper --batch maps.rsp");
+            false
+        }
+    };
+    if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 #[test]
@@ -316,7 +380,7 @@ fn invalid_yaml_fails() {
 #[test]
 fn nested_collections_call_the_element_map() {
     let code = generate("Example.Mapper A -> B\nId\nItems = Lines => Example.LineMap").unwrap();
-    assert!(code.contains("Items = source.Lines is null ? new() : global::System.Linq.Enumerable.ToList"));
+    assert!(code.contains("Items = MapNested(source.Lines,"));
     assert!(code.contains("Example.LineMap.Map(item)"));
     assert!(!code.contains("Projection"));
     assert!(generate("Example.Mapper A -> B\nId").unwrap().contains("Projection"));

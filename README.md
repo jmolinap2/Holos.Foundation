@@ -165,7 +165,9 @@ El interceptor transforma las excepciones que implementan `ILocalizableException
 Instalar `Holos.Mapping` como referencia NuGet directa en el proyecto que declara
 los mapas. Desde 0.10.0 incluye el generador para MSBuild Windows y Linux x64.
 Solo el desarrollo del generador desde el repositorio requiere Rust y enlazador.
-El paquete copia el ejecutable en `obj` y regenera el C# al cambiar cada definición.
+El paquete copia el ejecutable en `obj`. MSBuild agrupa los mapas pendientes de cada
+proyecto en una sola ejecución del generador. Si los mapas y el generador siguen
+vigentes y no falta ninguna salida, omite la generación.
 Ver [distribución y compatibilidad](docs/madurez-distribucion.md).
 
 Crear un archivo `Product.holosmap` por par de tipos. La primera línea indica el nombre

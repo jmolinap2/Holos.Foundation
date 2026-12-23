@@ -37,10 +37,13 @@ with tempfile.TemporaryDirectory(prefix="mapping consumer ") as folder:
     </Project>""")
     (root / "Program.cs").write_text("""
     var target = Demo.MapTest.Map(new Demo.Item { Id = 42 });
-    if (target.Id != 42) throw new System.Exception();
+    if (target.Id != 42 || Demo.Other.Map(target).Id != 42) throw new System.Exception();
     namespace Demo { public class Item { public int Id { get; set; } public int Value { get; set; } } }
     """)
     source = root / "Test.holosmap.yml"
+    other = root / "Más mapas" / "Other.holosmap"
+    other.parent.mkdir()
+    other.write_text("Demo.Other Demo.Item -> Demo.Item\nId\n")
     source.write_text("mapper: Demo.MapTest\nfrom: Demo.Item\nto: Demo.Item\nmembers:\n  - Id\n")
     from xml.sax.saxutils import quoteattr
     (root / "NuGet.Config").write_text(
@@ -52,11 +55,20 @@ with tempfile.TemporaryDirectory(prefix="mapping consumer ") as folder:
     dotnet("restore", "--configfile", str(root / "NuGet.Config"))
     dotnet("run", "--no-restore")
     output = next((root / "obj").rglob("Test.holosmap.g.cs"))
+    sibling = next((root / "obj").rglob("Other.g.cs"))
+    manifest = output.parent / "maps.rsp"
+    assert len(manifest.read_text(encoding="utf-8-sig").splitlines()) == 2
+    unchanged = sibling.stat().st_mtime_ns
     before = output.stat().st_mtime_ns
     dotnet("build", "--no-restore")
     assert output.stat().st_mtime_ns == before
     source.write_text(source.read_text() + "  - Value\n")
     dotnet("build", "--no-restore")
     assert "source.Value" in output.read_text()
+    assert sibling.stat().st_mtime_ns == unchanged
+    assert len(manifest.read_text(encoding="utf-8-sig").splitlines()) == 1
+    output.unlink()
+    dotnet("build", "--no-restore")
+    assert output.exists() and sibling.stat().st_mtime_ns == unchanged
     source.write_text("invalid: true\n")
     dotnet("build", "--no-restore", invalid=True)

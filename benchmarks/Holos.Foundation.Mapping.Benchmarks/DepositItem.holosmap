@@ -1,0 +1,4 @@
+Bench.DepositItemMap DepositItem -> DepositItemDto
+Id
+ReceivedCheckId
+Amount
