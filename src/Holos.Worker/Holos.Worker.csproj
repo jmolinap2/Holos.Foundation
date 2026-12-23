@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <PackageId>Holos.Worker</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Recuento por lotes con aceleración C++ para Linux x64 y respaldo administrado.</Description>
+    <PackageReadmeFile>WORKER.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="WORKER.md" Pack="true" PackagePath="/" />
+    <None Include="obj/native/libholos_worker.so" Pack="true" PackagePath="runtimes/linux-x64/native/" />
+  </ItemGroup>
+  <Target Name="CheckNative" BeforeTargets="GenerateNuspec">
+    <Error Condition="!Exists('obj/native/libholos_worker.so')" Text="Compile Native/count_groups.cpp before packing." />
+  </Target>
+</Project>

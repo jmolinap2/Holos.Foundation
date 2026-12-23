@@ -7,9 +7,33 @@ name: Publicar paquetes en nuget.org
 # y la variable de repositorio NUGET_USER con el nombre de usuario de nuget.org dueño de la política.
 on:
   push:
-    tags: ['v*', 'report-v*', 'postgres-v*']
+    tags: ['v*', 'report-v*', 'postgres-v*', 'worker-v*']
 
 jobs:
+  worker:
+    if: startsWith(github.ref_name, 'worker-v')
+    runs-on: ubuntu-22.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Compilar y validar el paquete Linux x64
+        run: |
+          mkdir -p src/Holos.Worker/obj/native
+          g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared -fno-exceptions -fno-rtti src/Holos.Worker/Native/count_groups.cpp -o src/Holos.Worker/obj/native/libholos_worker.so
+          dotnet pack src/Holos.Worker -c Release -o nupkg
+          test -f "nupkg/Holos.Worker.${GITHUB_REF_NAME#worker-v}.nupkg"
+          dotnet restore benchmarks/WorkerCounts --source ./nupkg
+          dotnet run --project benchmarks/WorkerCounts --no-restore -c Release -- --native
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - run: dotnet nuget push "nupkg/Holos.Worker.${GITHUB_REF_NAME#worker-v}.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
   postgres:
     if: startsWith(github.ref_name, 'postgres-v')
     runs-on: ubuntu-latest
