@@ -7,9 +7,52 @@ name: Publicar paquetes en nuget.org
 # y la variable de repositorio NUGET_USER con el nombre de usuario de nuget.org dueño de la política.
 on:
   push:
-    tags: ['v*', 'report-v*']
+    tags: ['v*', 'report-v*', 'postgres-v*']
 
 jobs:
+  postgres:
+    if: startsWith(github.ref_name, 'postgres-v')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: holos
+          POSTGRES_PASSWORD: holos
+          POSTGRES_DB: holos_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U holos -d holos_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Construir desde las revisiones fijadas
+        run: |
+          node forks/postgres/build.mjs
+          package=$(find obj/holos-pg -path '*/feed/Holos.PostgreSql.*.nupkg' -print -quit)
+          test -n "$package"
+          test "$(basename "$package")" = "Holos.PostgreSql.${GITHUB_REF_NAME#postgres-v}.nupkg"
+          echo "FORK_FEED=$(dirname "$package")" >> "$GITHUB_ENV"
+      - name: Validar consultas con PostgreSQL
+        env:
+          HOLOS_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=holos_test;Username=holos;Password=holos;SSL Mode=Disable
+        run: |
+          dotnet restore forks/postgres/check -p:HolosPostgresFork=true --source "$FORK_FEED" --source https://api.nuget.org/v3/index.json
+          dotnet run --project forks/postgres/check -c Release --no-restore -p:HolosPostgresFork=true -- fork
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publicar versión preliminar
+        run: dotnet nuget push "$FORK_FEED/Holos.PostgreSql.${GITHUB_REF_NAME#postgres-v}.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json
   mapper:
     if: startsWith(github.ref_name, 'v')
     strategy:

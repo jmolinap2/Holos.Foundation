@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageId>Holos.PostgreSql.Stack</PackageId>
-    <Version>10.0.3-holos.1</Version>
+    <PackageId>Holos.PostgreSql</PackageId>
+    <Version>0.10.5-holos.1</Version>
     <Authors>Holos;Npgsql Development Team</Authors>
     <PackageLicenseExpression>MIT AND PostgreSQL</PackageLicenseExpression>
-    <Description>Private Holos build of Npgsql and efcore.pg with Holos PostgreSQL extensions.</Description>
+    <Description>Holos PostgreSQL extensions with a modified Npgsql and EF Core provider.</Description>
     <PackageReadmeFile>FORK-README.md</PackageReadmeFile>
     <AssemblyName>Holos.Foundation.Data.PostgreSql</AssemblyName>
     <TargetFramework>net10.0</TargetFramework>
