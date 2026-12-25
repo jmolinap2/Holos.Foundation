@@ -22,7 +22,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Holos.Foundation.EntityFrameworkCore\Holos.Foundation.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\..\src\Holos.Foundation.Application\Holos.Foundation.Application.csproj" />
-    <ProjectReference Include="..\..\src\Holos.Foundation.Architecture\Holos.Foundation.Architecture.csproj" />
   </ItemGroup>
 
   <ItemGroup>

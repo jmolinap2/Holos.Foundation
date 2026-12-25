@@ -12,7 +12,10 @@ Para construir el paquete se necesita Git, Node.js, el SDK .NET 10 y acceso a Gi
 node forks\postgres\build.mjs
 ```
 
-El comando muestra la carpeta local que contiene `Holos.PostgreSql.0.10.5-holos.1.nupkg`. Para probarlo en HolosCoreOps se copia el paquete a `aspnet-core/.holos-pg/` y se establece la variable de entorno `HolosPostgresFork=true` durante la restauración y compilación. Sin esa variable se usa el proveedor oficial. No se deben combinar el paquete del fork y los paquetes oficiales Npgsql en el mismo grafo de dependencias.
+El comando muestra la carpeta local que contiene `Holos.PostgreSql.0.10.5-holos.1.nupkg`.
+HolosCoreOps en `12b1cac5` ya referencia esta versión desde `aspnet-core/Directory.Packages.props`.
+La restauración normal descarga el paquete publicado sin activar variables ni copiar archivos.
+No se deben combinar el paquete del fork y los paquetes oficiales Npgsql en el mismo grafo de dependencias.
 
 La comprobación de rendimiento está en `check`. Requiere una base PostgreSQL desechable en 127.0.0.1 mediante la variable `HOLOS_TEST_POSTGRES`. Compara la versión oficial y la bifurcación por separado. Las pruebas de esquema y aprovisionamiento están en los proyectos de validación de Holos.
 

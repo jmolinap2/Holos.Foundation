@@ -5,9 +5,24 @@ dependencias, criterios de aceptación y pruebas pendientes de Foundation y Holo
 
 Herramientas reutilizables para .NET 10 con paquetes independientes de datos, mapeo e integración con ASP.NET Boilerplate.
 
-La [base experimental para aplicaciones web](web/README.md) incluye utilidades
-TypeScript para compartir operaciones concurrentes y una caché acotada por contexto.
-Todavía no está publicada ni integrada en HolosCoreOps.
+## Consumo en HolosCoreOps
+
+Inventario de HolosCoreOps en `12b1cac5`. Para actualizarlo, contrastar las referencias de los
+proyectos con `Directory.Packages.props` y los archivos `obj/project.assets.json` tras restaurar.
+
+| Paquetes | Uso |
+| --- | --- |
+| Holos.Application, Holos.Domain y Holos.EntityFrameworkCore 0.8.1 | Bibliotecas .NET que el ERP referencia directamente. Estas versiones incorporan Holos.Data y Holos.EFCore 0.8.1 como dependencias transitivas del conjunto. |
+| Holos.Mapping 0.10.3 | Generador precompilado para Windows y Linux x64. Se ejecuta durante la compilación. |
+| Holos.PostgreSql 0.10.5-holos.1 | [Paquete de la bifurcación](forks/postgres/README.md) con las extensiones, Npgsql y el proveedor EF Core. |
+| Holos.Worker 0.1.0 | Contador C++ para Linux x64 y alternativa administrada. |
+| Holos.Reports.PostgreSql 0.1.0-preview.1 | Ejecutable Rust para CSV distribuido al Worker. El ERP condiciona su uso a Linux y a `HOLOS_RUST_SALES_ENABLED=1`. |
+
+Holos.Reporting.RdlEngine se distribuye desde HolosReporting. Los fuentes y las pruebas de los
+binarios nativos de Foundation se mantienen aquí para poder reconstruir y validar cada paquete.
+La revisión `5a69a59` conserva el prototipo web, los experimentos de libro mayor y clientes
+PostgreSQL y las guardas de Holos.Architecture. Las siguientes publicaciones de la solución
+ya no generan ese paquete de guardas.
 
 ## Caja de herramientas
 
@@ -27,7 +42,6 @@ Todavía no está publicada ni integrada en HolosCoreOps.
 | `Holos.Application` | `DisableCompanyFilter` | Consultas explícitas a compañías previamente autorizadas. |
 | `Holos.EntityFrameworkCore` | `CompanyScope`, `ICompanyFilterContext`, registro del filtro | Aplicar el ámbito a consultas, inserciones y modificaciones. |
 | `Holos.EntityFrameworkCore` | `ToPagedResultAsync`, `ToPagedProjectionAsync` | Paginar consultas ordenadas; mapear en memoria o proyectar columnas en SQL. |
-| `Holos.Architecture` | `CompanyFilterGuard`, `LiteralMessageGuard`, `LocalizationDictionaryGuard` | Guardas de pruebas para configuración y localización. |
 | Data / EFCore | `VersionedSeedRunner`, `IVersionedSeedStore`, `RelationalVersionedSeedStore` | Ejecutar versiones de datos con un adaptador explícito de historial y transacciones. |
 
 Los paquetes de integración con ABP requieren que la aplicación registre autorización,
@@ -403,19 +417,6 @@ Partir de una consulta **ya filtrada, autorizada y ordenada de forma determinist
 con Id como desempate. `ToPagedResultAsync` recibe un delegado de mapeo y materializa entidades;
 `ToPagedProjectionAsync` recibe una expresión traducible a SQL. Ambos leen sin seguimiento.
 No sustituir mapeos calculados o relaciones sin verificar campos, orden, totales y JSON resultante.
-
-## Guardas
-
-- `CompanyFilterGuard.FindEntitiesWithoutDbSet(contextType, domainAssemblies)` detecta entidades
-  marcadas que faltan en el contexto indicado. **No certifica el contexto resuelto por cada repositorio.**
-- `CompanyFilterGuard.DiscoverAssemblies` permite recorrer ensamblados de dominio; revisar el filtro
-  de ensamblados para el producto concreto.
-- `LiteralMessageGuard.FindLiteralMessages(sourceRoot)` encuentra las formas de literal soportadas
-  por su patrón. No es un analizador semántico completo de C#.
-- `LocalizationDictionaryGuard`: cargar XML y comprobar claves ausentes, duplicadas y marcadores.
-  No certifica calidad lingüística ni todas las formas posibles del formato compuesto de .NET.
-
-Las guardas devuelven incidencias: el proyecto de pruebas debe comprobar que estén vacías.
 
 ## Seeds versionados
 

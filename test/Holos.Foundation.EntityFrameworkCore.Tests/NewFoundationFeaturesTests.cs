@@ -1,7 +1,6 @@
 using NSubstitute;
 using Abp.Localization;
 using Holos.Foundation.Application;
-using Holos.Foundation.Architecture;
 using Holos.Foundation.Domain;
 
 namespace Holos.Foundation.EntityFrameworkCore.Tests;
@@ -62,49 +61,5 @@ public class LocalizableDomainExceptionTests
         var manager = NSubstitute.Substitute.For<ILocalizationManager>();
         manager.GetSource("Fuente").Returns(source);
         return manager;
-    }
-}
-
-public class ArchitectureGuardTests : IDisposable
-{
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "holos-guard-" + Guid.NewGuid().ToString("N"));
-
-    public ArchitectureGuardTests() => Directory.CreateDirectory(_directory);
-    public void Dispose() => Directory.Delete(_directory, true);
-
-    private sealed class WithCompany : IMustHaveCompany { public long CompanyId { get; set; } }
-    private sealed class WithoutDbSet : IMustHaveCompany { public long CompanyId { get; set; } }
-    private sealed class DbSet<T> { }
-    private sealed class FakeContext { public DbSet<WithCompany> Rows { get; } = new(); }
-
-    [Fact]
-    public void Finds_company_entities_without_a_DbSet_in_the_context()
-    {
-        var missing = CompanyFilterGuard.FindEntitiesWithoutDbSet(typeof(FakeContext), [typeof(ArchitectureGuardTests).Assembly]);
-        Assert.Contains(typeof(WithoutDbSet).FullName, missing);
-        Assert.DoesNotContain(typeof(WithCompany).FullName, missing);
-    }
-
-    [Fact]
-    public void Finds_literal_messages_with_their_line_and_ignores_keys_and_obj()
-    {
-        File.WriteAllText(Path.Combine(_directory, "A.cs"), "class A {\n void M() {\n  throw new UserFriendlyException(\"texto\");\n  throw new LocalizableDomainException(\"Clave\");\n  throw new UserFriendlyException(L(\"Clave\"));\n }\n}");
-        Directory.CreateDirectory(Path.Combine(_directory, "obj"));
-        File.WriteAllText(Path.Combine(_directory, "obj", "B.cs"), "throw new UserFriendlyException(\"ignorado\");");
-
-        Assert.Equal(["A.cs:3"], LiteralMessageGuard.FindLiteralMessages(_directory));
-    }
-
-    [Fact]
-    public void Detects_missing_keys_duplicates_and_placeholder_changes()
-    {
-        File.WriteAllText(Path.Combine(_directory, "en.xml"), "<x><texts><text name=\"A\" value=\"Hi {0}\"/><text name=\"B\" value=\"Bye\"/><text name=\"B\" value=\"Bye2\"/></texts></x>");
-        File.WriteAllText(Path.Combine(_directory, "es.xml"), "<x><texts><text name=\"A\" value=\"Hola\"/></texts></x>");
-        var files = new[] { "en.xml", "es.xml" };
-        var dictionaries = LocalizationDictionaryGuard.Load(_directory, files);
-
-        Assert.Single(LocalizationDictionaryGuard.FindMissingKeys(dictionaries, "en.xml"));
-        Assert.Single(LocalizationDictionaryGuard.FindDuplicatedKeys(_directory, files));
-        Assert.Single(LocalizationDictionaryGuard.FindPlaceholderMismatches(dictionaries, "en.xml"));
     }
 }
