@@ -4,8 +4,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <WorkerVersion Condition="'$(WorkerVersion)' == ''">0.1.0</WorkerVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Holos.Worker" Version="0.1.0" />
+    <PackageReference Include="Holos.Worker" Version="$(WorkerVersion)" />
   </ItemGroup>
 </Project>

@@ -26,9 +26,13 @@ jobs:
           mkdir -p src/Holos.Worker/obj/native
           g++ -std=c++17 -O3 -Wall -Wextra -Werror -fPIC -shared -fno-exceptions -fno-rtti src/Holos.Worker/Native/count_groups.cpp -o src/Holos.Worker/obj/native/libholos_worker.so
           dotnet pack src/Holos.Worker -c Release -o nupkg
-          test -f "nupkg/Holos.Worker.${GITHUB_REF_NAME#worker-v}.nupkg"
-          dotnet restore benchmarks/WorkerCounts --source ./nupkg
-          dotnet run --project benchmarks/WorkerCounts --no-restore -c Release -- --native
+          version="${GITHUB_REF_NAME#worker-v}"
+          unzip -p "nupkg/Holos.Worker.$version.nupkg" runtimes/linux-x64/native/libholos_worker.so > /tmp/worker-check.so
+          cmp src/Holos.Worker/obj/native/libholos_worker.so /tmp/worker-check.so
+          export NUGET_PACKAGES="$RUNNER_TEMP/worker-packages"
+          dotnet restore benchmarks/WorkerCounts -p:RestoreAdditionalProjectSources="$PWD/nupkg" -p:WorkerVersion="$version"
+          cmp "nupkg/Holos.Worker.$version.nupkg" "$NUGET_PACKAGES/holos.worker/$version/holos.worker.$version.nupkg"
+          dotnet run --project benchmarks/WorkerCounts --no-restore -c Release -p:WorkerVersion="$version" -- --native
       - uses: NuGet/login@v1
         id: login
         with:
