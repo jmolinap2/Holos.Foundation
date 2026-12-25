@@ -5,6 +5,10 @@ dependencias, criterios de aceptación y pruebas pendientes de Foundation y Holo
 
 Herramientas reutilizables para .NET 10 con paquetes independientes de datos, mapeo e integración con ASP.NET Boilerplate.
 
+La [base experimental para aplicaciones web](web/README.md) incluye utilidades
+TypeScript para compartir operaciones concurrentes y una caché acotada por contexto.
+Todavía no está publicada ni integrada en HolosCoreOps.
+
 ## Consumo en HolosCoreOps
 
 Inventario de HolosCoreOps en `12b1cac5`. Para actualizarlo, contrastar las referencias de los
@@ -18,11 +22,7 @@ proyectos con `Directory.Packages.props` y los archivos `obj/project.assets.json
 | Holos.Worker 0.1.0 | Contador C++ para Linux x64 y alternativa administrada. |
 | Holos.Reports.PostgreSql 0.1.0-preview.1 | Ejecutable Rust para CSV distribuido al Worker. El ERP condiciona su uso a Linux y a `HOLOS_RUST_SALES_ENABLED=1`. |
 
-Holos.Reporting.RdlEngine se distribuye desde HolosReporting. Los fuentes y las pruebas de los
-binarios nativos de Foundation se mantienen aquí para poder reconstruir y validar cada paquete.
-La revisión `5a69a59` conserva el prototipo web, los experimentos de libro mayor y clientes
-PostgreSQL y las guardas de Holos.Architecture. Las siguientes publicaciones de la solución
-ya no generan ese paquete de guardas.
+Holos.Reporting.RdlEngine se distribuye desde HolosReporting.
 
 ## Caja de herramientas
 

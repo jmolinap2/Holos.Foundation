@@ -40,15 +40,14 @@ Elimina las salidas antes de cada medición e incluye la escritura del manifiest
 en la variante por lotes. Mide el generador en serie y excluye la compilación de
 Rust, MSBuild, la compilación C# y la ejecución del ERP.
 
-## Comparación con Roslyn y Mapperly
+## Comparación histórica con Roslyn y Mapperly
 
-Desde la raíz en PowerShell 7.4 o posterior sobre Windows con .NET 10 SDK, NuGet,
-rustc y enlazador disponibles, ejecutar `./benchmarks/MappingComparison/Compare.ps1`.
-Cada ronda rota el orden. Los artefactos quedan en `obj/run-*` para inspección.
+El prototipo de Roslyn y el script del ensayo se conservan en la revisión `5a69a59`.
+Cada ronda rotaba el orden de ejecución.
 
 Se mide el proyecto consumidor en Release sin servidor de compilación compartido.
 La restauración y la preparación del analizador Roslyn se hacen fuera del cronómetro.
-Rust sigue el flujo real de Holos.Mapping que compila mapper.rs en cada salida limpia.
+En ese ensayo se compilaba mapper.rs en cada salida limpia. El NuGet 0.10.3 ya incluye el ejecutable.
 Mapperly usa su paquete 4.3.1. El prototipo Roslyn solo implementa creación plana para
 este modelo y no valida entradas. Rust también emite listas y proyección. Estos costes
 representan las configuraciones probadas y no aíslan el lenguaje.
@@ -71,7 +70,7 @@ la compilación de HolosCoreOps ni el trabajo incremental dentro de Visual Studi
 
 | Generador | Limpia (ms) | Pico privado en limpia (MiB) | Sin cambios (ms) | Recompilación (ms) | µs por lote | Bytes por lote |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Rust actual | 4776 | 198,2 | 1524 | 3041 | 6,938 | 48000 |
+| Rust con compilación local | 4776 | 198,2 | 1524 | 3041 | 6,938 | 48000 |
 | Roslyn experimental | 3268 | 97,8 | 1139 | 2949 | 6,616 | 48000 |
 | Mapperly | 3120 | 96,2 | 1279 | 3452 | 5,669 | 48000 |
 

@@ -238,10 +238,8 @@ El listado GetMyJobsAsync proyecta metadatos y disponibilidad en SQL. La descarg
 mantiene controles y lectura del contenido. Se verificó la traducción con Npgsql
 y se ejecutaron 32 pruebas de reportes. El contexto de traducción no abre conexión.
 
-Para aislar el coste de devolver binarios, configurar HOLOS_BENCH_CONNECTION en
-un entorno de laboratorio y ejecutar desde la raíz
-`dotnet run --file benchmarks/report-list.cs -c Release`. El [ensayo](../benchmarks/report-list.cs)
-crea una tabla temporal de 20 archivos sintéticos de 1 MiB. Windows, PostgreSQL
+El ensayo histórico sobre el coste de devolver binarios usó una tabla temporal
+de 20 archivos sintéticos de 1 MiB. Windows, PostgreSQL
 17 local, SDK 11.0.101 y Npgsql 10.0.3. Medias por consulta y asignaciones globales
 del proceso de prueba, con orden invertido en la segunda tanda.
 
